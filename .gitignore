@@ -1,0 +1,5 @@
+/target/
+/drop.svg
+.env
+.env.*
+!.env.example
