@@ -173,7 +173,7 @@ def checkout(page, url):
             assert sorted(archive.namelist()) == [tee, poster, "manifest.json"]
             assert json.loads(archive.read("manifest.json")) == [
                 {"file": tee, "product": "tee", "color": "ink",
-                 "design": "Night Transit — Last Train"},
+                 "design": "Velvet Bloom — Afterglow"},
                 {"file": poster, "product": "poster", "color": "forest",
                  "design": artist + " — CON"},
             ]
@@ -266,7 +266,7 @@ def lookup(page, url):
             filename = f"item-{i}.svg"
             assert archive.read(filename) == preview
             manifest.append({"file": filename, "product": product, "color": "ink",
-                             "design": "Night Transit — Last Train" if i == 1 else title})
+                             "design": "Velvet Bloom — Afterglow" if i == 1 else title})
         assert len(archive.namelist()) == len(expected) + 1
         assert json.loads(archive.read("manifest.json")) == manifest
 
@@ -275,7 +275,7 @@ def exercise(page, url):
     uploads = []
     page.on("request", lambda req: uploads.append(req.url) if req.method == "POST" else None)
     page.goto(url)
-    expect(page.locator("#collection")).to_have_text("Night Transit — Last Train")
+    expect(page.locator("#collection")).to_have_text("Velvet Bloom — Afterglow")
     expect(page.locator("#shop-mode input[value=png]")).to_be_checked()
     assert len({png_snapshot(page, product) for product in PRODUCTS}) == len(PRODUCTS)
     switch(page, "shop", "svg")

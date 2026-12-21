@@ -6,7 +6,7 @@ The library and CLI share one package so a new contributor can follow a request 
 
 ## One design across surfaces
 
-`Design::demo()` selects the original vector print. `Design::from_cover(bytes, artist, album)` validates untrusted input and prepares the print once. Its fields are private so callers cannot inject markup. Pass the same design to `render` for each product. The CLI and HTTP routes share `parse_product`. The cart uses the same identifiers in its JSON and ZIP manifest.
+`Design::demo()` selects the bundled Afterglow JPEG, embedded as a data URL with vector captions. `Design::from_cover(bytes, artist, album)` validates untrusted input and prepares the print once. Its fields are private so callers cannot inject markup. Pass the same design to `render` for each product. The CLI and HTTP routes share `parse_product`. The cart uses the same identifiers in its JSON and ZIP manifest.
 
 | Identifier | Rust variant | Print placement |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ The library and CLI share one package so a new contributor can follow a request 
 
 Each surface defines its shape, label and placement transform. `render_demo` remains available for existing callers.
 
-`src/cover.rs` accepts only PNG and JPEG bytes, checks end markers and configures the image decoder before pixel allocation. The 4096-pixel axis limits are strict. The 128 MiB decoder budget is a best-effort allocation limit, not a process memory cap. Encoding the decoded pixels as PNG discards source metadata. Only base64 from that encoder enters the image reference. SVG centers the image with `xMidYMid meet`.
+`src/cover.rs` accepts only PNG and JPEG bytes, checks end markers and configures the image decoder before pixel allocation. The 4096-pixel axis limits are strict. The 128 MiB decoder budget is a best-effort allocation limit, not a process memory cap. Encoding the decoded pixels as PNG discards source metadata. For uploads, only base64 from that encoder enters the image reference. SVG centers the image with `xMidYMid meet`.
 
 The renderer escapes XML text and shortens visible captions at grapheme boundaries before escaping. Font availability varies by machine. Test markup and embedded pixels deterministically, then inspect the previews in a browser.
 

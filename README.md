@@ -2,7 +2,7 @@
 
 Turn one album cover into a **tour tee, art print, vinyl sleeve and cassette**. Mix colors, compare designs and take the collection home as Lifelike PNGs or Design SVGs. SpotiBuy runs on your computer. The store is fictional, with no payments, orders or fulfillment.
 
-![SpotiBuy showing the four Night Transit mockups, design form, cart and optional Spotify lookup](docs/images/studio.png)
+![SpotiBuy showing the four Velvet Bloom mockups, design form, cart and optional Spotify lookup](docs/images/studio.png)
 
 ## Open the local storefront
 
@@ -12,11 +12,11 @@ Install [stable Rust](https://rustup.rs/) and a C compiler. The first build down
 cargo run --locked -- shop
 ```
 
-Open the printed `http://127.0.0.1:…` address on the same computer. The built-in *Last Train* collection by Night Transit works offline, as do local uploads and downloads.
+Open the printed `http://127.0.0.1:…` address on the same computer. The built-in *Afterglow* collection by Velvet Bloom works offline, as do local uploads and downloads.
 
 1. **Choose a preview.** The shop opens in **Lifelike (PNG)** with 1400 × 1400 studio shots. Switch the whole shop to **Design (SVG)** for the original vector mockups. Try Ink, Forest or Wine.
 2. **Inspect one item.** Select a product to enlarge it, switch just that product or download the displayed image directly. Press Escape to return. Each card shows its format. Changing the whole shop resets all four cards.
-3. **Try your own design.** Enter an artist and album, choose a PNG or JPEG, then select **Apply design**. Try [the included landscape cover](tests/cover.png) with *Tidal Hours* and *Below the Horizon* to reproduce the screenshots below. An invalid upload leaves your last design intact.
+3. **Try your own design.** Enter an artist and album, choose a PNG or JPEG, then select **Apply design**. Try [the included Tidal Hours cover](docs/images/below-the-horizon.jpg) with *Tidal Hours* and *Below the Horizon* to reproduce the screenshots below. An invalid upload leaves your last design intact.
 4. **Build a set.** Use the **Add** buttons under the previews. Switch colors or apply another cover between additions. Each item keeps the design, color and format you saw when you added it.
 
 <p align="center">
@@ -36,8 +36,8 @@ Each archive contains one image per item and a UTF-8 `manifest.json` in cart ord
 
 ```json
 [
-  {"file":"item-1.png","product":"vinyl","color":"ink","design":"Night Transit — Last Train"},
-  {"file":"item-2.svg","product":"cassette","color":"wine","design":"Night Transit — Last Train"}
+  {"file":"item-1.png","product":"vinyl","color":"ink","design":"Velvet Bloom — Afterglow"},
+  {"file":"item-2.svg","product":"cassette","color":"wine","design":"Velvet Bloom — Afterglow"}
 ]
 ```
 
@@ -64,7 +64,7 @@ To render a custom set in Bash, supply all three options once, in any order.
 
 ```sh
 for product in tee poster vinyl cassette; do
-  cargo run --quiet --locked -- "$product" --cover tests/cover.png \
+  cargo run --quiet --locked -- "$product" --cover docs/images/below-the-horizon.jpg \
     --artist "Tidal Hours" --album "Below the Horizon" > "custom-$product.svg"
 done
 ```

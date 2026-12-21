@@ -8,6 +8,8 @@ pub enum Product {
     Cassette,
 }
 
+use base64::{Engine, engine::general_purpose::STANDARD};
+
 mod cover;
 mod studio;
 pub use cover::MAX_BYTES;
@@ -142,17 +144,12 @@ impl Design {
     pub fn demo() -> Self {
         Self {
             custom_title: None,
-            heading: r##"<text y="50" font-size="56" font-weight="900" textLength="500" lengthAdjust="spacingAndGlyphs">NIGHT TRANSIT</text>"##.into(),
-            artwork: r##"<svg y="78" width="500" height="500" viewBox="0 0 500 500" overflow="hidden">
-    <rect width="500" height="500" fill="#7662cf"/>
-    <circle cx="315" cy="213" r="164" fill="#ff754e"/>
-    <circle cx="315" cy="213" r="108" fill="#ffbc73"/>
-    <circle cx="315" cy="213" r="54"/>
-    <path fill="#20212b" d="M0 194L208 331 500 255V500H0Z"/>
-    <path fill="#ff754e" d="M214 331L0 456V500H97Z M230 331L500 480V500H364Z"/>
-    <path d="M222 338L205 500H245Z"/>
-  </svg>"##.into(),
-            footer: r##"<text y="626" font-size="24" letter-spacing="4">LAST TRAIN</text>
+            heading: r##"<text y="50" font-size="56" font-weight="900" textLength="500" lengthAdjust="spacingAndGlyphs">VELVET BLOOM</text>"##.into(),
+            artwork: format!(
+                r#"<image y="78" width="500" height="500" href="data:image/jpeg;base64,{}"/>"#,
+                STANDARD.encode(include_bytes!("afterglow.jpg"))
+            ).into(),
+            footer: r##"<text y="626" font-size="24" letter-spacing="4">AFTERGLOW</text>
   <text x="500" y="626" text-anchor="end" font-size="24">SIDE A / 01</text>"##.into(),
         }
     }
@@ -183,7 +180,7 @@ impl Design {
     pub fn title(&self) -> &str {
         self.custom_title
             .as_deref()
-            .unwrap_or("Night Transit — Last Train")
+            .unwrap_or("Velvet Bloom — Afterglow")
     }
 
     /// Retained print data counted against the cart budget.
@@ -202,7 +199,7 @@ impl Design {
             transform,
         } = product.surface(color);
         // Keep the original artist-only SVG title for the built-in print.
-        let title = escape(self.custom_title.as_deref().unwrap_or("Night Transit"));
+        let title = escape(self.custom_title.as_deref().unwrap_or("Velvet Bloom"));
         let Self {
             heading,
             artwork,
@@ -315,9 +312,9 @@ mod tests {
         for product in PRODUCTS {
             assert!(shapes.insert(product.surface(Color::Ink).shape));
             let svg = render_demo(product);
-            assert!(svg.contains("NIGHT TRANSIT"));
-            assert!(svg.contains("LAST TRAIN"));
-            assert!(!svg.contains("href="));
+            assert!(svg.contains("VELVET BLOOM"));
+            assert!(svg.contains("AFTERGLOW"));
+            assert!(svg.contains(r#"href="data:image/jpeg;base64,"#));
         }
     }
 }

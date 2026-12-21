@@ -21,7 +21,7 @@ Each scenario starts a fresh local shop without Spotify credentials.
 - **Checkout** checks per-item switches, direct downloads, duplicate entries, a title containing markup, reload, removal, mixed and single-format ZIP bytes against the previews, and empty-cart handling.
 - **Spotify** checks invalid links and disabled lookup against the server. Chromium supplies synthetic results for missing artwork, rate limiting and import. The test checks the uploaded bytes and compares all four imported SVGs with their previews byte for byte in the downloaded ZIP.
 
-Linux verification passed the Rust suite and all three Chromium scenarios. The desktop and narrow layouts and all four Lifelike products were visually checked. All four 800 × 900 SVG demos remain unchanged. Live Spotify access was not tested. For a live check, follow the [setup guide](../README.md#look-up-an-album-on-spotify) with an authorized album available in the US.
+Linux verification passed the Rust suite and all three Chromium scenarios. The desktop and narrow layouts and all four Lifelike products were visually checked. All four 800 × 900 SVG demos and shop screenshots were regenerated for Velvet Bloom’s *Afterglow*. The upload examples show Tidal Hours’ *Below the Horizon*. Both covers are original AI-generated illustrations. Live Spotify access was not tested. For a live check, follow the [setup guide](../README.md#look-up-an-album-on-spotify) with an authorized album available in the US.
 
 GitHub Actions runs `rust` and `windows-unit` on PRs and pushes to main. Run Chromium separately. Dependabot checks Cargo and GitHub Actions weekly.
 
