@@ -1,16 +1,76 @@
-use spotibuy::{Product, render_demo};
+use spotibuy::{Design, MAX_BYTES, Product};
+use std::fs::File;
+use std::io::Read;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+struct Custom {
+    cover: PathBuf,
+    artist: String,
+    album: String,
+}
+
+fn arguments() -> Option<(Product, Option<Custom>)> {
+    let mut args = std::env::args_os().skip(1).peekable();
+    let product = match args.next()?.to_str()? {
+        "tee" => Product::Tee,
+        "poster" => Product::Poster,
+        _ => return None,
+    };
+    if args.peek().is_none() {
+        return Some((product, None));
+    }
+
+    let (mut cover, mut artist, mut album) = (None, None, None);
+    while let Some(flag) = args.next() {
+        let value = args.next()?;
+        if value.is_empty() || value.to_str().is_some_and(|s| s.starts_with("--")) {
+            return None;
+        }
+        match flag.to_str()? {
+            "--cover" if cover.is_none() => cover = Some(PathBuf::from(value)),
+            "--artist" if artist.is_none() => artist = Some(value.into_string().ok()?),
+            "--album" if album.is_none() => album = Some(value.into_string().ok()?),
+            _ => return None,
+        }
+    }
+    Some((
+        product,
+        Some(Custom {
+            cover: cover?,
+            artist: artist?,
+            album: album?,
+        }),
+    ))
+}
+
+fn read_cover(path: &Path) -> std::io::Result<Vec<u8>> {
+    let file = File::open(path)?;
+    let mut bytes = Vec::new();
+    file.take(MAX_BYTES as u64 + 1).read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
 fn main() -> ExitCode {
-    let mut args = std::env::args_os().skip(1);
-    let product = match (args.next().as_deref().and_then(|s| s.to_str()), args.next()) {
-        (Some("tee"), None) => Product::Tee,
-        (Some("poster"), None) => Product::Poster,
-        _ => {
-            eprintln!("Usage: spotibuy <tee|poster>");
-            return ExitCode::from(2);
+    let Some((product, custom)) = arguments() else {
+        eprintln!("Usage: spotibuy <tee|poster> [--cover PATH --artist NAME --album TITLE]");
+        return ExitCode::from(2);
+    };
+    let design = match custom {
+        None => Design::demo(),
+        Some(input) => {
+            let result = read_cover(&input.cover)
+                .map_err(|err| err.to_string())
+                .and_then(|bytes| Design::from_cover(&bytes, &input.artist, &input.album));
+            match result {
+                Ok(design) => design,
+                Err(err) => {
+                    eprintln!("spotibuy: {}: {err}", input.cover.display());
+                    return ExitCode::FAILURE;
+                }
+            }
         }
     };
-    println!("{}", render_demo(product));
+    println!("{}", design.render(product));
     ExitCode::SUCCESS
 }

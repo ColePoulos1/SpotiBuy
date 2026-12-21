@@ -2,13 +2,17 @@
 
 ## Start with one Rust package
 
-The library and CLI share one package so a new contributor can follow a request end to end. Today the CLI maps one argument to a Product. render_demo selects a surface and a print transform, then inserts the same vector design into either surface. The CLI emits one self-contained 800 × 900 viewBox on stdout. Invalid arguments return exit code 2 and usage on stderr.
+The library and CLI share one package so a new contributor can follow a request end to end. The CLI in `src/main.rs` accepts a product alone or a product with a complete set of local cover options. It reads at most 8 MiB plus one overflow byte, preserves native file paths and writes only a completed 800 × 900 SVG. Usage errors exit with code 2. Input failures exit with code 1 and identify the path on stderr.
 
-SVG keeps the layouts inspectable and scalable. System fonts can vary across machines. Test deterministic markup and inspect previews visually before considering pixel snapshots. Keep the CLI as a reproducible reference when a UI is added.
+## One design across surfaces
+
+`Design::demo()` selects the original vector print. `Design::from_cover(bytes, artist, album)` validates untrusted input and prepares the print once. Its fields are private so callers cannot inject markup. Call `design.render(Product::Tee)` and `design.render(Product::Poster)` on the same value. Each surface defines its shape, label and placement transform. `render_demo` remains available for existing callers.
+
+`src/cover.rs` accepts only PNG and JPEG bytes, checks end markers and configures the image decoder before pixel allocation. The 4096-pixel axis limits are strict. The 128 MiB decoder budget is a best-effort allocation limit, not a process memory cap. Encoding the decoded pixels as PNG discards source metadata. Only base64 from that encoder enters the image reference. SVG centers the image with `xMidYMid meet`.
+
+The renderer escapes XML text and shortens visible captions at grapheme boundaries before escaping. Font availability varies by machine. Test markup and embedded pixels deterministically, then inspect the previews in a browser.
 
 ## Next boundary
-
-Introduce a design value containing display text and a validated artwork source. The demo can remain a trusted built-in variant. Local images should be decoded with limits and re-encoded as embedded PNG data. Escape text at the SVG boundary. Keep the renderer independent of file paths, credentials, HTTP clients, and web frameworks.
 
 The storefront should request mockups from the same renderer. Start with a local process and in-memory cart. Choose between a web adapter and desktop shell once the local design API works. A database and accounts can wait until a specific persistence need appears.
 

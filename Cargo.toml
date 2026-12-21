@@ -3,3 +3,11 @@ name = "spotibuy"
 version = "0.1.0"
 edition = "2024"
 publish = false
+
+[dependencies]
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+unicode-segmentation = "1"
+
+[dev-dependencies]
+roxmltree = "0.21"
