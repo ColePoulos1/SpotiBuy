@@ -9,6 +9,7 @@ pub enum Product {
 }
 
 mod cover;
+mod studio;
 pub use cover::MAX_BYTES;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -129,17 +130,20 @@ fn cassette(fill: &str) -> String {
 }
 
 /// A ready-to-print design. Only trusted templates can create SVG markup.
+#[derive(Clone)]
 pub struct Design {
     custom_title: Option<String>,
-    print: String,
+    heading: String,
+    artwork: std::sync::Arc<str>,
+    footer: String,
 }
 
 impl Design {
     pub fn demo() -> Self {
         Self {
             custom_title: None,
-            print: r##"  <text y="50" font-size="56" font-weight="900" textLength="500" lengthAdjust="spacingAndGlyphs">NIGHT TRANSIT</text>
-  <svg y="78" width="500" height="500" viewBox="0 0 500 500" overflow="hidden">
+            heading: r##"<text y="50" font-size="56" font-weight="900" textLength="500" lengthAdjust="spacingAndGlyphs">NIGHT TRANSIT</text>"##.into(),
+            artwork: r##"<svg y="78" width="500" height="500" viewBox="0 0 500 500" overflow="hidden">
     <rect width="500" height="500" fill="#7662cf"/>
     <circle cx="315" cy="213" r="164" fill="#ff754e"/>
     <circle cx="315" cy="213" r="108" fill="#ffbc73"/>
@@ -147,8 +151,8 @@ impl Design {
     <path fill="#20212b" d="M0 194L208 331 500 255V500H0Z"/>
     <path fill="#ff754e" d="M214 331L0 456V500H97Z M230 331L500 480V500H364Z"/>
     <path d="M222 338L205 500H245Z"/>
-  </svg>
-  <text y="626" font-size="24" letter-spacing="4">LAST TRAIN</text>
+  </svg>"##.into(),
+            footer: r##"<text y="626" font-size="24" letter-spacing="4">LAST TRAIN</text>
   <text x="500" y="626" text-anchor="end" font-size="24">SIDE A / 01</text>"##.into(),
         }
     }
@@ -164,14 +168,14 @@ impl Design {
         let title = format!("{artist} — {album}");
         let heading = caption(artist, 50, 56, 20);
         let footer = caption(album, 626, 32, 32);
-        let print = format!(
-            r#"  {heading}
-  <image y="78" width="500" height="500" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,{png}"/>
-  {footer}"#
+        let artwork = format!(
+            r#"<image y="78" width="500" height="500" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,{png}"/>"#
         );
         Ok(Self {
             custom_title: Some(title),
-            print,
+            heading,
+            artwork: artwork.into(),
+            footer,
         })
     }
 
@@ -180,6 +184,11 @@ impl Design {
         self.custom_title
             .as_deref()
             .unwrap_or("Night Transit — Last Train")
+    }
+
+    /// Retained print data counted against the cart budget.
+    pub fn print_bytes(&self) -> usize {
+        self.heading.len() + self.artwork.len() + self.footer.len()
     }
 
     pub fn render(&self, product: Product) -> String {
@@ -194,14 +203,21 @@ impl Design {
         } = product.surface(color);
         // Keep the original artist-only SVG title for the built-in print.
         let title = escape(self.custom_title.as_deref().unwrap_or("Night Transit"));
-        let print = &self.print;
+        let Self {
+            heading,
+            artwork,
+            footer,
+            ..
+        } = self;
         format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 900" role="img">
 <title>{title} — {label}</title>
 <rect width="800" height="900" fill="#ddd8ce"/>
 {shape}
 <g transform="{transform}" font-family="sans-serif" fill="#fff4d5">
-{print}
+  {heading}
+  {artwork}
+  {footer}
 </g>
 </svg>"##
         )

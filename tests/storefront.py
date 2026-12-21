@@ -20,6 +20,40 @@ PRODUCTS = {
 }
 
 
+def switch(page, scope, mode):
+    radio = page.locator(f"#{scope}-mode input[value={mode}]")
+    expect(radio).to_be_enabled()
+    page.locator(f"#{scope}-mode label:has(input[value={mode}])").click()
+    expect(radio).to_be_enabled()
+    expect(radio).to_be_checked()
+
+
+def png_snapshot(page, product):
+    image = page.locator(f"#{product} img")
+    expect(image).to_have_js_property("naturalWidth", 1400)
+    expect(image).to_have_js_property("naturalHeight", 1400)
+    # Transfer binary previews as base64 to avoid UTF-8 decoding or a huge array of ints.
+    data = image.evaluate("""async img => {
+        const blob = await (await fetch(img.src)).blob();
+        const reader = new FileReader();
+        const result = new Promise(resolve => reader.onload = () => resolve(reader.result));
+        reader.readAsDataURL(blob);
+        return result;
+    }""")
+    prefix, payload = data.split(",", 1)
+    assert prefix == "data:image/png;base64"
+    return base64.b64decode(payload)
+
+
+def download_item(page, product, color, mode, expected):
+    thumbnail = page.locator(f"#{product} img")
+    expect(page.locator("dialog img")).to_have_attribute("src", thumbnail.get_attribute("src"))
+    with page.expect_download() as event:
+        page.locator("#download-item").click()
+    assert event.value.suggested_filename == f"spotibuy-{product}-{color}.{mode}"
+    assert event.value.path().read_bytes() == expected
+
+
 def inspect_product(page, product, title, color):
     """Check the thumbnail and the enlarged view of the very same SVG."""
     card = page.locator(f"#{product}")
@@ -71,18 +105,30 @@ def checkout(page, url):
     rows = page.locator("#cart li")
     expect(download).to_be_disabled()
     expect(page.get_by_text("Your cart is empty.")).to_be_visible()
-    for path in ("/cart/tee/ink", "/remove/1", "/download"):
+    for path in ("/cart/tee/ink", "/cart/tee/ink.png", "/remove/1", "/download", "/download/png"):
         assert page.request.post(url + path, headers={"Origin": "https://example.org"}).status == 403
-    for path in ("/cart/tee/unknown", "/cart/unknown/ink", "/remove/1"):
+    for path in ("/cart/tee/unknown", "/cart/unknown/ink", "/cart/tee/ink.gif",
+                 "/remove/1", "/download/gif"):
         assert page.request.post(url + path, headers={"Origin": url}).status == 404
     assert page.request.post(url + "/download", headers={"Origin": url}).status == 409
 
     add = page.get_by_role("button", name="Add tee")
     expect(add).to_be_enabled()
-    tee = snapshot(page, "tee")
+    switch(page, "shop", "svg")
+    tee_svg = snapshot(page, "tee")
+    page.locator("#tee").click()
+    expect(page.locator("#item-mode input[value=svg]")).to_be_checked()
+    switch(page, "item", "png")
+    tee_png = png_snapshot(page, "tee")
+    download_item(page, "tee", "ink", "png", tee_png)
+    page.keyboard.press("Escape")
+    expect(page.locator("#shop-mode input:checked")).to_have_count(0)
     add.click()
     add.click()
     expect(rows).to_have_count(2)
+    expect(rows.first).to_contain_text("PNG")
+    switch(page, "shop", "svg")
+    assert snapshot(page, "tee") == tee_svg
     artist = '../"A" <img src=x> & Ω'
     page.get_by_label("Artist", exact=True).fill(artist)
     page.get_by_label("Album", exact=True).fill("CON")
@@ -92,27 +138,47 @@ def checkout(page, url):
     page.get_by_label("Forest", exact=True).check()
     add_print = page.get_by_role("button", name="Add poster")
     expect(add_print).to_be_enabled()
-    poster = snapshot(page, "poster")
+    poster_svg = snapshot(page, "poster")
+    forest_tee = snapshot(page, "tee")
+    page.locator("#poster").click()
+    switch(page, "item", "png")
+    poster_png = png_snapshot(page, "poster")
+    page.keyboard.press("Escape")
+    expect(page.locator("#shop-mode input:checked")).to_have_count(0)
+    assert snapshot(page, "tee") == forest_tee
+    page.locator("#poster").click()
+    expect(page.locator("#item-mode input[value=png]")).to_be_checked()
+    switch(page, "item", "svg")
+    download_item(page, "poster", "forest", "svg", poster_svg)
+    page.keyboard.press("Escape")
     add_print.click()
     expect(rows).to_have_count(3)
     expect(rows.last).to_contain_text(artist)
+    expect(rows.last).to_contain_text("SVG")
     page.reload()
     expect(rows).to_have_count(3)
     rows.first.get_by_role("button", name="Remove").click()
     expect(rows).to_have_count(2)
-    with page.expect_download() as event:
-        download.click()
-    assert event.value.suggested_filename == "spotibuy.zip"
-    with ZipFile(event.value.path()) as archive:
-        assert sorted(archive.namelist()) == ["item-2.svg", "item-3.svg", "manifest.json"]
-        assert json.loads(archive.read("manifest.json")) == [
-            {"file": "item-2.svg", "product": "tee", "color": "ink",
-             "design": "Night Transit — Last Train"},
-            {"file": "item-3.svg", "product": "poster", "color": "forest",
-             "design": artist + " — CON"},
-        ]
-        assert archive.read("item-2.svg") == tee
-        assert archive.read("item-3.svg") == poster
+    # Overriding the whole ZIP must preserve each original design, color and saved format.
+    formats = page.locator("#zip-format")
+    expect(formats).to_have_value("")
+    for mode in ("png", "svg", ""):
+        formats.select_option(mode)
+        with page.expect_download() as event:
+            download.click()
+        assert event.value.suggested_filename == "spotibuy.zip"
+        with ZipFile(event.value.path()) as archive:
+            tee = "item-2." + (mode or "png")
+            poster = "item-3." + (mode or "svg")
+            assert sorted(archive.namelist()) == [tee, poster, "manifest.json"]
+            assert json.loads(archive.read("manifest.json")) == [
+                {"file": tee, "product": "tee", "color": "ink",
+                 "design": "Night Transit — Last Train"},
+                {"file": poster, "product": "poster", "color": "forest",
+                 "design": artist + " — CON"},
+            ]
+            assert archive.read(tee) == (tee_svg if mode == "svg" else tee_png)
+            assert archive.read(poster) == (poster_png if mode == "png" else poster_svg)
     for count in (1, 0):
         rows.first.get_by_role("button", name="Remove").click()
         expect(rows).to_have_count(count)
@@ -128,6 +194,7 @@ def lookup(page, url):
 
     add = page.get_by_role("button", name="Add tee")
     expect(add).to_be_enabled()
+    switch(page, "shop", "svg")
     demo = collection(page)
     add.click()
     rows = page.locator("#cart li")
@@ -209,8 +276,12 @@ def exercise(page, url):
     page.on("request", lambda req: uploads.append(req.url) if req.method == "POST" else None)
     page.goto(url)
     expect(page.locator("#collection")).to_have_text("Night Transit — Last Train")
+    expect(page.locator("#shop-mode input[value=png]")).to_be_checked()
+    assert len({png_snapshot(page, product) for product in PRODUCTS}) == len(PRODUCTS)
+    switch(page, "shop", "svg")
     assert page.request.post(url + "/design", headers={"Origin": "https://example.org"}).status == 403
     assert page.request.get(url + "/tee/unknown").status == 404
+    assert page.request.get(url + "/tee/ink.gif").status == 404
     artist, album = "W" * 128, "M" * 128
     title = f"{artist} — {album}"
     page.get_by_label("Artist", exact=True).fill(artist)

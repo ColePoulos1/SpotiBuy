@@ -27,11 +27,51 @@ fn reproduces_demo_previews() {
 }
 
 #[test]
+fn explicit_formats_keep_svg_text_and_emit_a_complete_png() {
+    let svg = Command::new(BIN)
+        .args(["tee", "--format", "svg"])
+        .output()
+        .unwrap();
+    assert!(svg.status.success());
+    assert_eq!(
+        String::from_utf8(svg.stdout).unwrap(),
+        include_str!("../docs/images/tee.svg").replace("\r\n", "\n")
+    );
+
+    let png = Command::new(BIN)
+        .args([
+            "poster",
+            "--album",
+            "Below the Horizon",
+            "--format",
+            "png",
+            "--artist",
+            "Tidal Hours",
+            "--cover",
+            "tests/cover.png",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        png.status.success(),
+        "{}",
+        String::from_utf8_lossy(&png.stderr)
+    );
+    assert!(png.stdout.ends_with(b"IEND\xae\x42\x60\x82"));
+    let image = image::load_from_memory_with_format(&png.stdout, ImageFormat::Png).unwrap();
+    assert_eq!((image.width(), image.height()), (1400, 1400));
+}
+
+#[test]
 fn rejects_bad_arguments_without_emitting_art() {
     for args in [
         vec![],
         vec!["unknown"],
         vec!["tee", "poster"],
+        vec!["tee", "--format"],
+        vec!["tee", "--format", "jpeg"],
+        vec!["tee", "--format", "png", "--format", "svg"],
+        vec!["tee", "--format", "png", "--artist", "A"],
         vec!["tee", "--cover", "tests/cover.png"],
         vec!["poster", "--artist", "A", "--album", "B", "--cover"],
         vec![
