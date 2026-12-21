@@ -12,27 +12,57 @@ from zipfile import ZipFile
 from playwright.sync_api import expect, sync_playwright
 
 
-def inspect_product(page, product, color):
+PRODUCTS = {
+    "tee": "Tour tee",
+    "poster": "Art print",
+    "vinyl": "Vinyl sleeve",
+    "cassette": "Cassette",
+}
+
+
+def inspect_product(page, product, title, color):
+    """Check the thumbnail and the enlarged view of the very same SVG."""
     card = page.locator(f"#{product}")
+    thumbnail = card.locator("img")
+    expect(thumbnail).to_be_visible()
+    expect(thumbnail).to_have_attribute("alt", title)
     card.click()
     dialog = page.get_by_role("dialog")
+    expect(dialog).to_have_accessible_name(PRODUCTS[product])
     preview = dialog.locator("img")
     expect(preview).to_be_visible()
-    expect(preview).to_have_attribute("src", card.locator("img").get_attribute("src"))
+    expect(preview).to_have_attribute("src", thumbnail.get_attribute("src"))
     preview.evaluate("img => img.decode()")
-    assert preview.bounding_box()["width"] > card.locator("img").bounding_box()["width"]
-    svg = ElementTree.fromstring(preview.evaluate("img => fetch(img.src).then(r => r.text())"))
-    assert svg.find("{*}title").text == "Tidal Hours — Below the Horizon — " + (
-        "Tour tee" if product == "tee" else "Art print"
-    )
-    assert svg[2].get("fill") == color
+    box = preview.bounding_box()
+    assert thumbnail.bounding_box()["width"] < box["width"] <= page.viewport_size["width"]
+    assert box["height"] <= page.viewport_size["height"]
+    if page.viewport_size["width"] >= 1440:
+        assert box["width"] >= 800 and box["height"] >= 900
+    svg = ElementTree.fromstring(snapshot(page, product))
+    assert svg.get("viewBox") == "0 0 800 900"
+    assert svg.find("{*}title").text == f"{title} — {PRODUCTS[product]}"
+    assert svg.find(f".//*[@fill='{color}']") is not None
+    captions = [node.text for node in svg.findall(".//{*}text")]
+    assert "W" * 20 + "…" in captions and "M" * 32 + "…" in captions
     page.keyboard.press("Escape")
     return svg.find(".//{*}image").get("href")
+
+
+def inspect_collection(page, title, fill):
+    expect(page.locator("#tee")).to_be_enabled()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    covers = {inspect_product(page, product, title, fill) for product in PRODUCTS}
+    assert len(covers) == 1
+    return covers.pop()
 
 
 def snapshot(page, product):
     image = page.locator(f"#{product} img")
     return image.evaluate("img => fetch(img.src).then(r => r.text())").encode()
+
+
+def collection(page):
+    return {product: snapshot(page, product) for product in PRODUCTS}
 
 
 def checkout(page, url):
@@ -98,8 +128,7 @@ def lookup(page, url):
 
     add = page.get_by_role("button", name="Add tee")
     expect(add).to_be_enabled()
-    tee = snapshot(page, "tee")
-    poster = snapshot(page, "poster")
+    demo = collection(page)
     add.click()
     rows = page.locator("#cart li")
     expect(rows).to_have_count(1)
@@ -131,7 +160,7 @@ def lookup(page, url):
     art.evaluate("img => img.decode()")
     expect(artist).to_have_value("My draft artist")
     expect(album).to_have_value("My draft album")
-    assert snapshot(page, "tee") == tee and snapshot(page, "poster") == poster
+    assert collection(page) == demo
     use = page.get_by_role("button", name="Use this album")
     with page.expect_request(url + "/design") as upload:
         use.click()
@@ -140,14 +169,14 @@ def lookup(page, url):
     expect(page.locator("#collection")).to_have_text(title)
     expect(artist).to_have_value("A & B, C")
     expect(album).to_have_value(record["name"])
-    new_tee = snapshot(page, "tee")
-    poster = snapshot(page, "poster")
-    for svg in (new_tee, poster):
+    imported = collection(page)
+    for count, (product, svg) in enumerate(imported.items(), 2):
         root = ElementTree.fromstring(svg)
-        assert root.find("{*}title").text.startswith(title + " — ")
+        assert root.find("{*}title").text == f"{title} — {PRODUCTS[product]}"
         assert root.find(".//{*}image").get("href").startswith("data:image/png;base64,")
-    page.get_by_role("button", name="Add poster").click()
-    expect(rows).to_have_count(2)
+        page.locator(f'[data-add="{product}"]').click()
+        expect(rows).to_have_count(count)
+        expect(rows.last).to_contain_text(PRODUCTS[product])
 
     record.update(name="No cover", image=None)
     submit.click()
@@ -158,20 +187,21 @@ def lookup(page, url):
     page.route(endpoint, lambda route: route.fulfill(status=429, body=message))
     submit.click()
     expect(page.locator("#spotify-status")).to_have_text(message)
-    expect(rows).to_have_count(2)
+    expect(rows).to_have_count(1 + len(PRODUCTS))
     expect(page.locator("#collection")).to_have_text(title)
-    assert snapshot(page, "tee") == new_tee and snapshot(page, "poster") == poster
+    assert collection(page) == imported
     with page.expect_download() as event:
         page.get_by_role("button", name="Download ZIP").click()
     with ZipFile(event.value.path()) as archive:
-        assert sorted(archive.namelist()) == ["item-1.svg", "item-2.svg", "manifest.json"]
-        assert archive.read("item-1.svg") == tee
-        assert archive.read("item-2.svg") == poster
-        assert json.loads(archive.read("manifest.json")) == [
-            {"file": f"item-{i}.svg", "product": product, "color": "ink",
-             "design": "Night Transit — Last Train" if i == 1 else title}
-            for i, product in enumerate(("tee", "poster"), 1)
-        ]
+        expected = [("tee", demo["tee"]), *imported.items()]
+        manifest = []
+        for i, (product, preview) in enumerate(expected, 1):
+            filename = f"item-{i}.svg"
+            assert archive.read(filename) == preview
+            manifest.append({"file": filename, "product": product, "color": "ink",
+                             "design": "Night Transit — Last Train" if i == 1 else title})
+        assert len(archive.namelist()) == len(expected) + 1
+        assert json.loads(archive.read("manifest.json")) == manifest
 
 
 def exercise(page, url):
@@ -181,27 +211,31 @@ def exercise(page, url):
     expect(page.locator("#collection")).to_have_text("Night Transit — Last Train")
     assert page.request.post(url + "/design", headers={"Origin": "https://example.org"}).status == 403
     assert page.request.get(url + "/tee/unknown").status == 404
-    page.get_by_label("Artist", exact=True).fill("Tidal Hours")
-    page.get_by_label("Album", exact=True).fill("Below the Horizon")
+    artist, album = "W" * 128, "M" * 128
+    title = f"{artist} — {album}"
+    page.get_by_label("Artist", exact=True).fill(artist)
+    page.get_by_label("Album", exact=True).fill(album)
     cover = page.locator('input[type=file]')
     cover.set_input_files("tests/cover.png")
     apply = page.get_by_role("button", name="Apply design")
     apply.click()
-    expect(page.locator("#collection")).to_contain_text("Below the Horizon")
-    art = inspect_product(page, "tee", "#20212b")
+    expect(page.locator("#collection")).to_have_text(title)
+    art = inspect_collection(page, title, "#20212b")
     assert art.startswith("data:image/png;base64,")
-    assert inspect_product(page, "poster", "#20212b") == art
+
+    page.set_viewport_size({"width": 390, "height": 844})
     page.get_by_label("Forest", exact=True).check()
-    assert inspect_product(page, "tee", "#214c40") == art
+    assert inspect_collection(page, title, "#214c40") == art
     assert uploads == [url + "/design"]
+    forest = collection(page)
     page.get_by_label("Artist", exact=True).fill("Rejected artist")
     cover.set_input_files({"name": "bad.png", "mimeType": "image/png", "buffer": b"invalid"})
     apply.click()
     expect(page.get_by_role("alert")).to_have_text("expected a PNG or JPEG cover")
-    assert inspect_product(page, "poster", "#214c40") == art
+    assert collection(page) == forest
     # Force a new render to check the server kept the design too.
     page.get_by_label("Wine", exact=True).check()
-    assert inspect_product(page, "tee", "#672838") == art
+    assert inspect_collection(page, title, "#672838") == art
     assert uploads == [url + "/design"] * 2
 
 
@@ -216,7 +250,7 @@ def run(test):
             assert address.startswith("http://127.0.0.1:")
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
-                test(browser.new_page(viewport={"width": 1440, "height": 1000}), address)
+                test(browser.new_page(viewport={"width": 1440, "height": 1100}), address)
                 browser.close()
         finally:
             server.terminate()

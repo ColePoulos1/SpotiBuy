@@ -11,13 +11,19 @@ struct Custom {
     album: String,
 }
 
+fn parse_product(name: &str) -> Option<Product> {
+    match name {
+        "tee" => Some(Product::Tee),
+        "poster" => Some(Product::Poster),
+        "vinyl" => Some(Product::Vinyl),
+        "cassette" => Some(Product::Cassette),
+        _ => None,
+    }
+}
+
 fn arguments() -> Option<(Product, Option<Custom>)> {
     let mut args = std::env::args_os().skip(1).peekable();
-    let product = match args.next()?.to_str()? {
-        "tee" => Product::Tee,
-        "poster" => Product::Poster,
-        _ => return None,
-    };
+    let product = parse_product(args.next()?.to_str()?)?;
     if args.peek().is_none() {
         return Some((product, None));
     }
@@ -64,7 +70,7 @@ fn main() -> ExitCode {
     }
     let Some((product, custom)) = arguments() else {
         eprintln!(
-            "Usage: spotibuy shop\n       spotibuy <tee|poster> [--cover PATH --artist NAME --album TITLE]"
+            "Usage: spotibuy shop\n       spotibuy <tee|poster|vinyl|cassette> [--cover PATH --artist NAME --album TITLE]"
         );
         return ExitCode::from(2);
     };

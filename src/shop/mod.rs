@@ -122,11 +122,7 @@ fn route(request: &mut Request, host: &str, design: &mut Design, cart: &mut Cart
 
 fn variant(path: &str) -> Option<(Product, Color)> {
     let (product, color) = path.split_once('/')?;
-    let product = match product {
-        "tee" => Product::Tee,
-        "poster" => Product::Poster,
-        _ => return None,
-    };
+    let product = crate::parse_product(product)?;
     let color = match color {
         "ink" => Color::Ink,
         "forest" => Color::Forest,

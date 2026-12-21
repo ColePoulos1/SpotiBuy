@@ -1,5 +1,7 @@
 /target/
-/drop.svg
+/.venv/
+/*.svg
+/spotibuy.zip
 .env
 .env.*
 !.env.example
