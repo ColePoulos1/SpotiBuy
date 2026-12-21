@@ -14,7 +14,23 @@ cargo run --locked -- shop
 
 Open the printed `http://127.0.0.1:…` address in a browser on the same computer. Select either product to enlarge it and press Escape to close. Choose Ink, Forest or Wine to recolor both products. To replace the demo, enter an artist and album (up to 128 UTF-16 units each), choose `tests/cover.png` or your own authorized cover, then select **Apply design**. An invalid file leaves your previous collection intact.
 
-The first build needs dependencies. Once built, the shop works offline. Use one tab on a trusted computer. The process shares one design across tabs and keeps it in memory until you stop it with Ctrl+C. Nothing can be purchased. Use the CLI below to save the default-color SVGs.
+The first build needs dependencies. Once built, the shop works offline. Use one tab on a trusted computer. The process shares one design and cart across tabs. Reloading keeps both and resets the palette to Ink. Stopping the shop with Ctrl+C clears both.
+
+## Download a collection
+
+Choose **Add tee** or **Add poster** to save the current design and color. You can change the collection and add more mockups without changing earlier items. Each copy has its own **Remove** button. The cart holds up to 100 items and 128 MiB of rendered SVGs in total.
+
+Select **Download ZIP** with at least one item in the cart. This saves `spotibuy.zip` and leaves the cart ready for another download. Extract the archive to open the standalone SVGs offline. The shop never takes payment or asks for personal details.
+
+The ZIP contains one `item-<id>.svg` per entry and a UTF-8 `manifest.json` array in cart order. IDs start at 1 and can have gaps after removal. The design is the full collection title. For example, a cart containing one Forest tee produces this manifest.
+
+```json
+[
+  {"file":"item-1.svg","product":"tee","color":"forest","design":"Night Transit — Last Train"}
+]
+```
+
+Products are `tee` or `poster`. Colors are `ink`, `forest` or `wine`. The names and artwork you provide appear in the download, so check the contents before sharing.
 
 ## Render the first collection
 
