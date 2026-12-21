@@ -35,6 +35,10 @@ def checkout(page, url):
     rows = page.locator("#cart li")
     expect(download).to_be_disabled()
     expect(page.get_by_text("Your cart is empty.")).to_be_visible()
+    for path in ("/cart/tee/ink", "/remove/1", "/download"):
+        assert page.request.post(url + path, headers={"Origin": "https://example.org"}).status == 403
+    for path in ("/cart/tee/unknown", "/cart/unknown/ink", "/remove/1"):
+        assert page.request.post(url + path, headers={"Origin": url}).status == 404
     assert page.request.post(url + "/download", headers={"Origin": url}).status == 409
 
     def snapshot(product):
@@ -66,6 +70,7 @@ def checkout(page, url):
     expect(rows).to_have_count(2)
     with page.expect_download() as event:
         download.click()
+    assert event.value.suggested_filename == "spotibuy.zip"
     with ZipFile(event.value.path()) as archive:
         assert sorted(archive.namelist()) == ["item-2.svg", "item-3.svg", "manifest.json"]
         assert json.loads(archive.read("manifest.json")) == [
@@ -113,7 +118,7 @@ def exercise(page, url):
     assert uploads == [url + "/design"] * 2
 
 
-if __name__ == "__main__":
+def run(test):
     binary = Path(os.environ.get("CARGO_TARGET_DIR", "target")) / "debug" / "spotibuy"
     with subprocess.Popen([binary, "shop"], stdout=subprocess.PIPE, text=True) as server:
         try:
@@ -121,8 +126,12 @@ if __name__ == "__main__":
             assert address.startswith("http://127.0.0.1:")
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
-                checkout(browser.new_page(), address)
-                exercise(browser.new_page(viewport={"width": 1440, "height": 1000}), address)
+                test(browser.new_page(viewport={"width": 1440, "height": 1000}), address)
                 browser.close()
         finally:
             server.terminate()
+
+
+if __name__ == "__main__":
+    run(exercise)
+    run(checkout)

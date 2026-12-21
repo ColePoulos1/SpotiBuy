@@ -23,7 +23,7 @@ header strong { font-size: 1.65rem; letter-spacing: -.065em; }
 main {
   display: grid;
   grid-template-columns: minmax(285px, 27%) 1fr;
-  gap: 5%;
+  gap: 2rem 5%;
   margin: clamp(1.5rem, 5vw, 4rem) 0;
 }
 h1, h2 { margin: 0; line-height: 1.12; letter-spacing: -.05em; }
@@ -71,7 +71,7 @@ input::file-selector-button {
   border-radius: .4rem;
 }
 #design button:hover { background: #ff916d; }
-[role=alert] { color: #a52315; overflow-wrap: anywhere; }
+[role=alert], #cart-error { color: #a52315; overflow-wrap: anywhere; }
 #palette { margin: 1.6rem 0; flex-wrap: wrap; gap: 1.2rem; }
 legend { float: left; padding: 0; }
 #palette label { font-weight: 450; gap: .45rem; }
@@ -88,12 +88,39 @@ legend { float: left; padding: 0; }
 #palette input[value=wine] { background: #672838; }
 #palette input:checked { box-shadow: 0 0 0 2px #f9f7f1, 0 0 0 4px #20212b; }
 .products { display: grid; grid-template-columns: 1fr 1fr; gap: 4%; }
-.products button, section { min-width: 0; }
+.products > div, section, aside { min-width: 0; }
+section { grid-row: span 2; }
+.products button { width: 100%; }
 .products img { display: block; width: 100%; height: auto; aspect-ratio: 8/9; border-radius: .6rem; }
 .products span { margin-top: .65rem; font-size: 1.25rem; letter-spacing: -.03em; }
 .products span::after { content: "+"; font-size: 1.3em; }
 .products button:hover img { outline: 2px solid; }
 [role=status] { font-size: .9rem; }
+[data-add], #download {
+  width: 100%;
+  padding: .75rem;
+  border-radius: .4rem;
+  background: #20212b;
+  color: white;
+}
+[data-add] { margin-top: .7rem; }
+[data-add]:enabled:hover, #download:enabled:hover { background: #474758; }
+#download:disabled { background: #676673; cursor: default; }
+aside { border-top: 2px solid; padding-top: 1.25rem; }
+#cart-title { font-size: 1.6rem; }
+#summary { margin: .6rem 0; }
+#cart { list-style: none; padding: 0; }
+#cart li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  padding: .6rem 0;
+  border-top: 1px solid #aca9a0;
+  overflow-wrap: anywhere;
+}
+#cart small { margin: .2rem 0 0; }
+#cart button { padding: .7rem 0; font-size: .88rem; text-decoration: underline; }
 dialog { padding: 0; border: none; border-radius: .6rem; color: inherit; background: #f9f7f1; }
 dialog::backdrop { background: #161524c9; }
 dialog img { display: block; width: min(92vw, calc((94dvh - 4rem) * 8 / 9)); }
@@ -102,6 +129,7 @@ dialog button { font-size: 1.8rem; width: 2.75rem; }
 @media (max-width: 800px) {
   main { display: flex; flex-direction: column; gap: 2rem; }
   section { order: -1; }
+  #design { order: 1; }
   header { font-size: .75rem; }
   #palette { gap: .85rem; }
   #palette legend { float: none; margin-bottom: .6rem; }

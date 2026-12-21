@@ -36,17 +36,31 @@
         <label><input type="radio" name="color" value="wine">Wine</label>
       </fieldset>
       <div class="products">
-        <button id="tee" disabled aria-haspopup="dialog">
-          <img alt="" width="800" height="900">
-          <span>Tour tee</span>
-        </button>
-        <button id="poster" disabled aria-haspopup="dialog">
-          <img alt="" width="800" height="900">
-          <span>Art print</span>
-        </button>
+        <div>
+          <button id="tee" disabled aria-haspopup="dialog">
+            <img alt="" width="800" height="900">
+            <span>Tour tee</span>
+          </button>
+          <button data-add="tee" disabled>Add tee</button>
+        </div>
+        <div>
+          <button id="poster" disabled aria-haspopup="dialog">
+            <img alt="" width="800" height="900">
+            <span>Art print</span>
+          </button>
+          <button data-add="poster" disabled>Add poster</button>
+        </div>
       </div>
       <p role="status"></p>
     </section>
+    <aside aria-labelledby="cart-title">
+      <h2 id="cart-title">Your cart</h2>
+      <p id="summary" aria-live="polite">Loading cart…</p>
+      <ol id="cart"></ol>
+      <button id="download" disabled>Download ZIP</button>
+      <small>Fictional store · Free SVG mockups only</small>
+      <p id="cart-error" aria-live="assertive"></p>
+    </aside>
   </main>
   <dialog aria-labelledby="preview">
     <form method="dialog">

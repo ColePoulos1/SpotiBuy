@@ -1,6 +1,9 @@
 //! One local session per process. Serialize edits and renders so a rejected
 //! upload never touches the active design.
+mod cart;
+
 use base64::{Engine, engine::general_purpose::STANDARD};
+use cart::Cart;
 use spotibuy::{Color, Design, MAX_BYTES, Product};
 use std::io::{Cursor, Read};
 use tiny_http::{Header, Method, Request, Response, Server};
@@ -12,16 +15,17 @@ pub fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let host = server.server_addr().to_string();
     println!("http://{host}");
     let mut design = Design::demo();
+    let mut cart = Cart::default();
     for mut request in server.incoming_requests() {
-        let reply = route(&mut request, &host, &mut design);
+        let reply = route(&mut request, &host, &mut design, &mut cart);
         // The browser may cancel an in-flight preview.
         let _ = request.respond(reply);
     }
     Ok(())
 }
 
-fn reply(status: u16, mime: &str, body: impl Into<String>) -> Reply {
-    let mut response = Response::from_data(body.into().into_bytes()).with_status_code(status);
+fn reply(status: u16, mime: &str, body: impl Into<Vec<u8>>) -> Reply {
+    let mut response = Response::from_data(body.into()).with_status_code(status);
     for (key, value) in [
         ("Content-Type", mime),
         ("Cache-Control", "no-store"),
@@ -45,7 +49,7 @@ fn header<'a>(request: &'a Request, name: &'static str) -> Option<&'a str> {
         .map(|h| h.value.as_str())
 }
 
-fn route(request: &mut Request, host: &str, design: &mut Design) -> Reply {
+fn route(request: &mut Request, host: &str, design: &mut Design, cart: &mut Cart) -> Reply {
     const TEXT: &str = "text/plain; charset=utf-8";
     // Reject DNS rebinding and cross-origin edits, including ordinary HTML forms.
     if header(request, "Host") != Some(host)
@@ -70,7 +74,37 @@ fn route(request: &mut Request, host: &str, design: &mut Design) -> Reply {
             }
             Err(message) => reply(400, TEXT, message),
         },
-        (&Method::Get, path) => match variant(path) {
+        (&Method::Get, "/cart") => reply(200, "application/json", cart.json()),
+        (&Method::Post, path) if let Some(item) = path.strip_prefix("/cart/") => {
+            let Some((product, color)) = variant(item) else {
+                return reply(404, TEXT, "Unknown product or color");
+            };
+            match cart.add(design, product, color) {
+                Ok(()) => reply(200, "application/json", cart.json()),
+                Err(message) => reply(409, TEXT, message),
+            }
+        }
+        (&Method::Post, path) if let Some(item) = path.strip_prefix("/remove/") => {
+            let id = item.parse().ok();
+            if id.is_some_and(|id| cart.remove(id)) {
+                reply(200, "application/json", cart.json())
+            } else {
+                reply(404, TEXT, "Unknown cart item")
+            }
+        }
+        (&Method::Post, "/download") => {
+            if cart.is_empty() {
+                return reply(409, TEXT, "Your cart is empty.");
+            }
+            match cart.archive() {
+                Ok(bytes) => reply(200, "application/zip", bytes).with_header(
+                    Header::from_bytes("Content-Disposition", "attachment; filename=spotibuy.zip")
+                        .unwrap(),
+                ),
+                Err(_) => reply(500, TEXT, "Could not prepare the archive."),
+            }
+        }
+        (&Method::Get, path) => match path.strip_prefix('/').and_then(variant) {
             Some((product, color)) => reply(200, "image/svg+xml", design.render_in(product, color)),
             None => reply(404, TEXT, "Unknown product or color"),
         },
@@ -79,7 +113,7 @@ fn route(request: &mut Request, host: &str, design: &mut Design) -> Reply {
 }
 
 fn variant(path: &str) -> Option<(Product, Color)> {
-    let (product, color) = path.strip_prefix('/')?.split_once('/')?;
+    let (product, color) = path.split_once('/')?;
     let product = match product {
         "tee" => Product::Tee,
         "poster" => Product::Poster,
