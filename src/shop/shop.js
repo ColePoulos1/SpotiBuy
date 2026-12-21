@@ -17,6 +17,41 @@ async function request(path, options) {
   return response;
 }
 
+// Album references live only in this form. Lookup never submits design inputs.
+const spotify = document.querySelector("#spotify");
+spotify.addEventListener("submit", async event => {
+  event.preventDefault();
+  const fields = spotify.querySelector("fieldset");
+  const status = spotify.querySelector("#spotify-status");
+  const reference = spotify.querySelector("#reference");
+  const art = spotify.querySelector("#album-art");
+  fields.disabled = true;
+  reference.hidden = true;
+  status.classList.remove("error");
+  status.textContent = "Looking up album…";
+  try {
+    const response = await request("/spotify", { method: "POST", body: spotify.elements.link.value });
+    const { name, artists, url, image } = await response.json();
+    reference.href = url;
+    spotify.querySelector("#album-name").textContent = name;
+    spotify.querySelector("#album-artists").textContent = artists.join(", ");
+    art.hidden = true;
+    art.removeAttribute("src");
+    if (image && image.startsWith("https://i.scdn.co/")) {
+      art.onerror = () => { art.hidden = true; };
+      art.src = image;
+      art.hidden = false;
+    }
+    reference.hidden = false;
+    status.textContent = "";
+  } catch (failure) {
+    status.classList.add("error");
+    status.textContent = failure.message;
+  } finally {
+    fields.disabled = false;
+  }
+});
+
 function encodeName(value) {
   return btoa(String.fromCharCode(...new TextEncoder().encode(value)));
 }

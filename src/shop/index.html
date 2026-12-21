@@ -52,6 +52,26 @@
         </div>
       </div>
       <p role="status"></p>
+      <form id="spotify">
+        <h2>Album reference</h2>
+        <p>Optional online lookup. Spotify artwork and details stay out of your designs and downloads.</p>
+        <fieldset>
+          <label>Spotify album link
+            <input name="link" type="url" required maxlength="2048" placeholder="https://open.spotify.com/album/…">
+          </label>
+          <button type="submit">Look up album</button>
+        </fieldset>
+        <p id="spotify-status" aria-live="polite"></p>
+        <a id="reference" target="_blank" rel="noreferrer" aria-live="polite" hidden>
+          <img id="album-art" referrerpolicy="no-referrer" alt="" hidden>
+          <div>
+            <img src="/spotify-logo.svg" alt="Spotify" width="88">
+            <strong id="album-name"></strong>
+            <span id="album-artists"></span>
+            <u>Listen on Spotify</u>
+          </div>
+        </a>
+      </form>
     </section>
     <aside aria-labelledby="cart-title">
       <h2 id="cart-title">Your cart</h2>

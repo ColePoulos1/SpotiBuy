@@ -44,7 +44,7 @@ button, input { font: inherit; color: inherit; }
 button, input[type=file], input::file-selector-button, #palette label { cursor: pointer; }
 button { border: none; padding: 0; font-weight: bold; background: transparent; }
 button:disabled { cursor: wait; }
-#design input {
+#design input, #spotify input {
   display: block;
   width: 100%;
   padding: .75rem;
@@ -71,7 +71,7 @@ input::file-selector-button {
   border-radius: .4rem;
 }
 #design button:hover { background: #ff916d; }
-[role=alert], #cart-error { color: #a52315; overflow-wrap: anywhere; }
+[role=alert], #cart-error, #spotify-status.error { color: #a52315; overflow-wrap: anywhere; }
 #palette { margin: 1.6rem 0; flex-wrap: wrap; gap: 1.2rem; }
 legend { float: left; padding: 0; }
 #palette label { font-weight: 450; gap: .45rem; }
@@ -96,7 +96,7 @@ section { grid-row: span 2; }
 .products span::after { content: "+"; font-size: 1.3em; }
 .products button:hover img { outline: 2px solid; }
 [role=status] { font-size: .9rem; }
-[data-add], #download {
+[data-add], #download, #spotify button {
   width: 100%;
   padding: .75rem;
   border-radius: .4rem;
@@ -104,10 +104,25 @@ section { grid-row: span 2; }
   color: white;
 }
 [data-add] { margin-top: .7rem; }
-[data-add]:enabled:hover, #download:enabled:hover { background: #474758; }
+[data-add]:enabled:hover, #download:enabled:hover, #spotify button:enabled:hover { background: #474758; }
 #download:disabled { background: #676673; cursor: default; }
-aside { border-top: 2px solid; padding-top: 1.25rem; }
-#cart-title { font-size: 1.6rem; }
+aside, #spotify { border-top: 2px solid; padding-top: 1.25rem; }
+#cart-title, #spotify h2 { font-size: 1.6rem; }
+#spotify { margin-top: 2rem; }
+#spotify fieldset { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
+#spotify label { flex: 1 1 16rem; min-width: 0; }
+#spotify button { width: auto; padding-inline: 1.25rem; }
+#reference:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+#album-art { width: min(35%, 10rem); border-radius: 8px; }
+#reference strong { display: block; font-size: 1.25rem; margin-top: .75rem; }
+#reference u { display: block; margin-top: .65rem; font-weight: bold; }
 #summary { margin: .6rem 0; }
 #cart { list-style: none; padding: 0; }
 #cart li {
@@ -130,6 +145,7 @@ dialog button { font-size: 1.8rem; width: 2.75rem; }
   main { display: flex; flex-direction: column; gap: 2rem; }
   section { order: -1; }
   #design { order: 1; }
+  #album-art { border-radius: 4px; }
   header { font-size: .75rem; }
   #palette { gap: .85rem; }
   #palette legend { float: none; margin-bottom: .6rem; }
