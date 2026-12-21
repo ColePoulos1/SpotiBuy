@@ -6,6 +6,7 @@ Read README.md, docs/HANDOFF.md and docs/ARCHITECTURE.md before making changes. 
 
 - src/lib.rs owns product definitions and pure rendering. Keep network, filesystem and argument parsing outside it.
 - src/main.rs translates CLI arguments into a product and reports usage errors.
+- src/shop/ owns the loopback storefront. Run the browser test in docs/HANDOFF.md after UI changes.
 - tests/cli.rs exercises the compiled binary. Add unit tests near the logic they cover.
 - docs/images contains generated examples. Edit the renderer and regenerate both examples when changing the demo.
 - .github/workflows/verify.yml runs rust and windows-unit. Preserve required job names and run them on every PR, including docs changes.

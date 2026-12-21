@@ -1,6 +1,6 @@
 //! Offline, deterministic merchandise mockups for fictional releases.
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Product {
     Tee,
     Poster,
@@ -10,24 +10,46 @@ mod cover;
 pub use cover::MAX_BYTES;
 use unicode_segmentation::UnicodeSegmentation;
 
+/// Trusted material colors. The print itself never changes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Color {
+    #[default]
+    Ink,
+    Forest,
+    Wine,
+}
+
+impl Color {
+    fn fill(self) -> &'static str {
+        match self {
+            Self::Ink => "#20212b",
+            Self::Forest => "#214c40",
+            Self::Wine => "#672838",
+        }
+    }
+}
+
 struct Surface {
     label: &'static str,
-    shape: &'static str,
+    shape: String,
     transform: &'static str,
 }
 
 impl Product {
-    fn surface(self) -> Surface {
+    fn surface(self, color: Color) -> Surface {
+        let fill = color.fill();
         let (label, shape, transform) = match self {
             Product::Tee => (
                 "Tour tee",
-                r##"<path fill="#20212b" d="M245 100L333 70Q400 144 467 70L555 100 735 242 630 387 564 339 578 809Q400 837 222 809L236 339 170 387 65 242Z"/>
-            <path fill="none" stroke="#393945" stroke-width="9" d="M322 75Q400 166 478 75M230 790Q400 815 570 790M235 338L245 206M565 338L555 206"/>"##,
+                format!(
+                    r##"<path fill="{fill}" d="M245 100L333 70Q400 144 467 70L555 100 735 242 630 387 564 339 578 809Q400 837 222 809L236 339 170 387 65 242Z"/>
+            <path fill="none" stroke="#393945" stroke-width="9" d="M322 75Q400 166 478 75M230 790Q400 815 570 790M235 338L245 206M565 338L555 206"/>"##
+                ),
                 "translate(265 230) scale(.54)",
             ),
             Product::Poster => (
                 "Art print",
-                r##"<rect x="120" y="66" width="560" height="768" fill="#20212b"/>"##,
+                format!(r##"<rect x="120" y="66" width="560" height="768" fill="{fill}"/>"##),
                 "translate(150 120)",
             ),
         };
@@ -41,14 +63,14 @@ impl Product {
 
 /// A ready-to-print design. Only trusted templates can create SVG markup.
 pub struct Design {
-    title: String,
+    custom_title: Option<String>,
     print: String,
 }
 
 impl Design {
     pub fn demo() -> Self {
         Self {
-            title: "Night Transit".into(),
+            custom_title: None,
             print: r##"  <text y="50" font-size="56" font-weight="900" textLength="500" lengthAdjust="spacingAndGlyphs">NIGHT TRANSIT</text>
   <svg y="78" width="500" height="500" viewBox="0 0 500 500" overflow="hidden">
     <rect width="500" height="500" fill="#7662cf"/>
@@ -72,7 +94,7 @@ impl Design {
             return Err("artist and album must contain text".into());
         }
         let png = cover::encode(bytes)?;
-        let title = format!("{} — {}", escape(artist), escape(album));
+        let title = format!("{artist} — {album}");
         let heading = caption(artist, 50, 56, 20);
         let footer = caption(album, 626, 32, 32);
         let print = format!(
@@ -80,16 +102,32 @@ impl Design {
   <image y="78" width="500" height="500" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,{png}"/>
   {footer}"#
         );
-        Ok(Self { title, print })
+        Ok(Self {
+            custom_title: Some(title),
+            print,
+        })
+    }
+
+    /// Plain text for adapters. Escape it at the output boundary.
+    pub fn title(&self) -> &str {
+        self.custom_title
+            .as_deref()
+            .unwrap_or("Night Transit — Last Train")
     }
 
     pub fn render(&self, product: Product) -> String {
+        self.render_in(product, Color::default())
+    }
+
+    pub fn render_in(&self, product: Product, color: Color) -> String {
         let Surface {
             label,
             shape,
             transform,
-        } = product.surface();
-        let Self { title, print } = self;
+        } = product.surface(color);
+        // Keep the original artist-only SVG title for the built-in print.
+        let title = escape(self.custom_title.as_deref().unwrap_or("Night Transit"));
+        let print = &self.print;
         format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 900" role="img">
 <title>{title} — {label}</title>
@@ -143,6 +181,24 @@ fn caption(text: &str, y: u32, size: u32, limit: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn color_changes_only_the_surface() {
+        for design in [
+            Design::demo(),
+            Design::from_cover(include_bytes!("../tests/cover.png"), "A", "B").unwrap(),
+        ] {
+            for product in [Product::Tee, Product::Poster] {
+                let default = design.render(product);
+                for color in [Color::Forest, Color::Wine] {
+                    assert_eq!(
+                        design.render_in(product, color),
+                        default.replacen("#20212b", color.fill(), 1)
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn captions_preserve_clusters_and_full_accessible_title() {

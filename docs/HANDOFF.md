@@ -2,28 +2,38 @@
 
 ## Current baseline
 
-The offline Rust CLI supports the built-in collection and local PNG/JPEG designs. See [README](../README.md) for commands, limits and example output. The original demo previews are unchanged. The custom examples use the original sunset in `tests/cover.png`. Run the README loop from the repository root and copy its two outputs to `docs/images/` to refresh them.
+The [local storefront](../README.md#open-the-local-storefront) and offline SVG CLI share the Rust renderer. Run `cargo run --locked -- shop` and open the printed address. One process owns one design. A reload retains the design and resets the palette to Ink. Restart to restore the demo. See [architecture](ARCHITECTURE.md#local-storefront) for the HTTP and artwork boundaries.
 
-Local verification covered formatting, Clippy, five unit tests, four CLI tests and the release build with `bash scripts/verify.sh`. The CLI tests compare the demo files, exercise invalid inputs, move both products away from their sources, delete the sources, parse XML and compare embedded pixels for both formats. All four examples were inspected in offline Chromium. Check the PR for the hosted rust and windows-unit results.
+## Verification
 
-Remaining gaps include system font differences, camera orientation metadata and animated covers. Only static pixels are exported. There is no storefront, persistent state or provider integration.
+Run `bash scripts/verify.sh` and the regeneration commands in [AGENTS.md](../AGENTS.md). For the separate browser test, use Python 3 in a virtual environment from the repository root. Skip the Chromium install if `chromium` is on PATH.
 
-## Next PR — Local storefront
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+cargo build --locked
+python tests/storefront.py
+```
 
-Start with a failing interaction test that chooses `tests/cover.png` once, switches from tee to poster, changes the product color and returns to the tee. Verify the artwork and names survive without reopening the file.
+The test starts and stops its own shop. It checks the demo, a single upload of `tests/cover.png`, enlarged previews of both products, matching artwork and titles, all three colors and a fresh render after an invalid replacement. It also checks rejection of unknown colors and foreign POST origins.
 
-1. Pick a local UI adapter and document how to launch it. Keep the CLI and offline demo working. Label the shop as fictional and make clear that nothing can be purchased.
-2. Keep one validated `Design` in memory. Use `Design::from_cover` for custom artwork and `Design::demo` for a starting collection. Show input errors without losing the previous valid design.
-3. Show both products and let the visitor open a large preview. Add a small palette of trusted surface colors to the renderer, preserving the current default and keeping color independent of the artwork.
-4. Test switching products, inspecting a preview, changing color and recovering from a bad file. Run the standard verification and inspect both product sizes. Record the UI test command here.
+Local Linux verification passed formatting, Clippy, six unit tests, four CLI tests, the release build and the Chromium interaction test. Regenerating the original demo SVGs produced no diff. Inspected both cards and enlarged products in Chromium and checked the narrow layout. Hosted rust and windows-unit results are on the PR. CI does not run the Python test.
 
-Done when someone can choose artwork once, browse both products, enlarge a preview and change color offline without losing the design. Leave cart and archive work for the next milestone.
+Remaining limitations include system fonts, camera orientation metadata and static-only covers. Use one tab per shop process. There is no persistent storage, cart or provider integration.
+
+## Next PR — Download checkout
+
+Start with a failing browser test that adds the same tee twice and a different poster, removes one tee, then downloads and inspects a single archive. Also cover an empty cart.
+
+1. Keep the cart in memory. Capture the design, product and color at add time so edits to the current collection cannot change earlier items. Decide how to identify duplicate entries for removal.
+2. Offer add, remove and download controls. Keep the fictional shop notice visible. Never ask for payment, shipping or account information.
+3. Export standalone SVGs using the shared renderer. Generate unique safe filenames independent of user input. Include a manifest mapping each entry to its product, color and design. Test duplicate items, hostile names and archive contents.
+4. Verify the CLI and browser flow, document the archive format and advance this handoff to Spotify lookup.
 
 ## Following milestones
 
 | Milestone | Acceptance criteria |
 | --- | --- |
-| Download checkout | Add and remove variants, then download one archive with unique safe filenames and a manifest. Test duplicate items and empty carts. Never ask for payment or shipping details. |
 | Spotify lookup | Validate an album URL locally, fetch from a fixed Spotify endpoint, show an attributed album reference and keep independent artwork selection. Test invalid links, missing art, auth failures and rate limits with mocks. |
 | More products | Add a vinyl sleeve and cassette using the same design. Verify layout at thumbnail and export sizes. |
 

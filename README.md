@@ -4,11 +4,23 @@ An imaginary merch store for your favorite records. The goal is to pick an album
 
 <img src="docs/images/tee.svg" width="44%" alt="Night Transit tour shirt"> <img src="docs/images/poster.svg" width="44%" alt="Matching Last Train poster">
 
-## Try the first collection
+## Open the local storefront
 
-The Rust starter renders two standalone SVGs for *Last Train* by Night Transit, a fictional release with original art. It works offline. You can also bring your own cover. The storefront and Spotify lookup are planned.
+Install [stable Rust](https://rustup.rs/) with the default profile. From the repository root run
 
-Install [stable Rust](https://rustup.rs/) with the default profile. In Bash, run either command and open the resulting file in a browser.
+```sh
+cargo run --locked -- shop
+```
+
+Open the printed `http://127.0.0.1:…` address in a browser on the same computer. Select either product to enlarge it and press Escape to close. Choose Ink, Forest or Wine to recolor both products. To replace the demo, enter an artist and album (up to 128 UTF-16 units each), choose `tests/cover.png` or your own authorized cover, then select **Apply design**. An invalid file leaves your previous collection intact.
+
+The first build needs dependencies. Once built, the shop works offline. Use one tab on a trusted computer. The process shares one design across tabs and keeps it in memory until you stop it with Ctrl+C. Nothing can be purchased. Use the CLI below to save the default-color SVGs.
+
+## Render the first collection
+
+The Rust starter renders two standalone SVGs for *Last Train* by Night Transit, a fictional release with original art. It works offline. You can also bring your own cover. Spotify lookup is planned.
+
+In Bash, run either command and open the resulting file in a browser.
 
 ```sh
 cargo run --locked -- tee > shirt.svg

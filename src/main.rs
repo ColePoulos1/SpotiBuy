@@ -1,3 +1,4 @@
+mod shop;
 use spotibuy::{Design, MAX_BYTES, Product};
 use std::fs::File;
 use std::io::Read;
@@ -52,8 +53,19 @@ fn read_cover(path: &Path) -> std::io::Result<Vec<u8>> {
 }
 
 fn main() -> ExitCode {
+    if std::env::args_os().skip(1).eq(["shop"]) {
+        return match shop::run() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("spotibuy: {err}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let Some((product, custom)) = arguments() else {
-        eprintln!("Usage: spotibuy <tee|poster> [--cover PATH --artist NAME --album TITLE]");
+        eprintln!(
+            "Usage: spotibuy shop\n       spotibuy <tee|poster> [--cover PATH --artist NAME --album TITLE]"
+        );
         return ExitCode::from(2);
     };
     let design = match custom {
