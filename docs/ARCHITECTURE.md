@@ -20,6 +20,14 @@ The server starts with `Design::demo()`. The form posts raw file bytes and base6
 
 The selected color lives in the page. Product and color paths map to closed Rust enums. `Design::render_in` sets only the surface fill and `render` defaults to Ink. The page decodes both SVG blobs before replacing the pair, revokes superseded URLs and reuses the selected image for the dialog. Changing color needs no file read or upload.
 
+## Download checkout
+
+The server owns one in-memory `Cart` beside the current design. `GET /cart` lists entries in insertion order. `POST /cart/{product}/{color}` uses the preview route’s variant parser and calls `Design::render_in` immediately. Each entry owns its SVG and plain title, so subsequent uploads and palette changes cannot affect it. A monotonically increasing ID distinguishes duplicates. `POST /remove/{id}` removes only that entry. Both mutations return the updated list with IDs, product, color and design title.
+
+`POST /download` requires the same Origin check as edits. An empty cart returns 409. Otherwise the server builds the [ZIP](../README.md#download-a-collection) in memory before sending it as an attachment. Only numeric IDs enter SVG filenames. JSON serialization keeps untrusted titles inside strings. No temporary files or user paths are needed.
+
+The cart limits retained SVG data to 128 MiB and 100 entries. Each copy counts separately. Rendering, the current design and buffering a complete ZIP require additional memory. The single request loop handles other requests after the export finishes.
+
 ## Spotify is a discovery feature
 
 Use a Spotify album link to find and display the record alongside the design tools. Keep Spotify responses separate from user-created design inputs. Display provider art unchanged with attribution and a link back. Do not include provider images or metadata in merchandise exports. Use original art or files the user has permission to transform.

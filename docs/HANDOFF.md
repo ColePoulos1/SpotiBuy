@@ -2,7 +2,7 @@
 
 ## Current baseline
 
-The [local storefront](../README.md#open-the-local-storefront) and offline SVG CLI share the Rust renderer. Run `cargo run --locked -- shop` and open the printed address. One process owns one design. A reload retains the design and resets the palette to Ink. Restart to restore the demo. See [architecture](ARCHITECTURE.md#local-storefront) for the HTTP and artwork boundaries.
+The [local storefront](../README.md#open-the-local-storefront) and offline SVG CLI share the Rust renderer. Run `cargo run --locked -- shop` and open the printed address. One process owns one design and one [download cart](../README.md#download-a-collection). A reload retains both and resets the palette to Ink. Restart to restore the demo and empty the cart. See [architecture](ARCHITECTURE.md#local-storefront) for the HTTP and artwork boundaries.
 
 ## Verification
 
@@ -15,26 +15,25 @@ cargo build --locked
 python tests/storefront.py
 ```
 
-The test starts and stops its own shop. It checks the demo, a single upload of `tests/cover.png`, enlarged previews of both products, matching artwork and titles, all three colors and a fresh render after an invalid replacement. It also checks rejection of unknown colors and foreign POST origins.
+Each scenario starts and stops its own shop. The preview scenario checks the demo, a single upload of `tests/cover.png`, enlarged previews of both products, matching artwork and titles, all three colors and a fresh render after an invalid replacement. It also checks rejection of unknown colors and foreign POST origins.
 
-Local Linux verification passed formatting, Clippy, six unit tests, four CLI tests, the release build and the Chromium interaction test. Regenerating the original demo SVGs produced no diff. Inspected both cards and enlarged products in Chromium and checked the narrow layout. Hosted rust and windows-unit results are on the PR. CI does not run the Python test.
+The checkout scenario adds two identical demo tees and a Forest poster with a hostile title, reloads, removes the first tee and inspects one ZIP. It compares each SVG byte for byte with its original preview, checks the filenames and manifest, and empties the cart. Empty downloads are disabled in the page and rejected by the server.
 
-Remaining limitations include system fonts, camera orientation metadata and static-only covers. Use one tab per shop process. There is no persistent storage, cart or provider integration.
+Local Linux verification passed formatting, Clippy, unit and CLI tests, the release build and both Chromium scenarios. Inspected the desktop and narrow layouts and both enlarged previews. Regenerating the original demo SVGs produced no diff. See the PR for hosted rust and windows-unit results. CI does not run the Python test.
 
-## Next PR — Download checkout
+Remaining limitations include system fonts, camera orientation metadata and static-only covers. Use one tab per shop process. There is no persistent storage or provider integration. The ZIP is built in memory and can temporarily block previews. See [checkout architecture](ARCHITECTURE.md#download-checkout).
 
-Start with a failing browser test that adds the same tee twice and a different poster, removes one tee, then downloads and inspects a single archive. Also cover an empty cart.
+## Next PR — Spotify lookup
 
-1. Keep the cart in memory. Capture the design, product and color at add time so edits to the current collection cannot change earlier items. Decide how to identify duplicate entries for removal.
-2. Offer add, remove and download controls. Keep the fictional shop notice visible. Never ask for payment, shipping or account information.
-3. Export standalone SVGs using the shared renderer. Generate unique safe filenames independent of user input. Include a manifest mapping each entry to its product, color and design. Test duplicate items, hostile names and archive contents.
-4. Verify the CLI and browser flow, document the archive format and advance this handoff to Spotify lookup.
+1. Review the [provider boundaries and policy links](ARCHITECTURE.md#spotify-is-a-discovery-feature) and confirm current Spotify access requirements. Keep the demo, manual upload, cart and CLI usable offline without credentials.
+2. Start with failing tests for local album URL validation. Accept only supported Spotify album links. Reject other hosts, malformed IDs and non-album paths before making a request. Build the request from the validated ID and a fixed Spotify endpoint. Never fetch a user-supplied URL directly.
+3. Isolate provider access behind a server-side adapter. Keep credentials out of client responses, source and logs. Use mock responses for success, missing art, authentication failures and rate limits. Show useful errors and preserve the current design and cart.
+4. Display an attributed album reference with a link back to Spotify. Keep artwork selection independent. Verify in Chromium that lookup leaves previews and exported SVGs and manifests free of provider content. Document setup, rerun verification and advance this handoff to more products.
 
 ## Following milestones
 
 | Milestone | Acceptance criteria |
 | --- | --- |
-| Spotify lookup | Validate an album URL locally, fetch from a fixed Spotify endpoint, show an attributed album reference and keep independent artwork selection. Test invalid links, missing art, auth failures and rate limits with mocks. |
 | More products | Add a vinyl sleeve and cassette using the same design. Verify layout at thumbnail and export sizes. |
 
 ## Repository operations

@@ -1,9 +1,14 @@
 const form = document.querySelector("#design");
 const palette = document.querySelector("#palette");
-const cards = [...document.querySelectorAll(".products button")];
+const cards = [...document.querySelectorAll(".products [aria-haspopup]")];
 const dialog = document.querySelector("dialog");
 const error = document.querySelector("[role=alert]");
 const statusLine = document.querySelector("[role=status]");
+const addButtons = document.querySelectorAll("[data-add]");
+const cart = document.querySelector("#cart");
+const download = document.querySelector("#download");
+const cartError = document.querySelector("#cart-error");
+let previewsReady = false;
 let activeColor = "ink";
 
 async function request(path, options) {
@@ -27,16 +32,71 @@ async function upload() {
   });
 }
 
+// Serialize changes so each add captures the design and color on screen.
+function setBusy(busy) {
+  form.querySelector("fieldset").disabled = palette.disabled = busy;
+  for (const card of cards) card.disabled = busy || !card.querySelector("img").src;
+  for (const button of addButtons) button.disabled = busy || !previewsReady;
+  for (const button of cart.querySelectorAll("button")) button.disabled = busy;
+  download.disabled = busy || !cart.children.length;
+}
+
+function showCart(items) {
+  cart.replaceChildren();
+  for (const { id, product, color, design } of items) {
+    const row = document.createElement("li");
+    const details = document.createElement("div");
+    const title = document.createElement("small");
+    const remove = document.createElement("button");
+    const label = document.querySelector(`#${product} span`).textContent;
+    details.textContent = `${label} · ${color}`;
+    title.textContent = design;
+    details.append(title);
+    remove.textContent = "Remove";
+    remove.setAttribute("aria-label", `Remove ${product} #${id}`);
+    remove.addEventListener("click", () => updateCart(`/remove/${id}`));
+    row.append(details, remove);
+    cart.append(row);
+  }
+  document.querySelector("#summary").textContent = items.length
+    ? `${items.length} ${items.length === 1 ? "item" : "items"}` : "Your cart is empty.";
+}
+
+async function updateCart(path) {
+  setBusy(true);
+  cartError.textContent = "";
+  try {
+    const response = await request(path, { method: path === "/cart" ? "GET" : "POST" });
+    if (path === "/download") {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(await response.blob());
+      link.download = "spotibuy.zip";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } else {
+      showCart(await response.json());
+    }
+  } catch (failure) {
+    if (path === "/cart") document.querySelector("#summary").textContent = "Cart unavailable.";
+    cartError.textContent = failure.message;
+  } finally {
+    setBusy(false);
+  }
+}
+
 // Keep the last pair visible until both replacements are ready.
 async function refresh(applyDesign = false) {
   const color = palette.querySelector(":checked").value;
-  const controls = [form.querySelector("fieldset"), palette, ...cards];
-  controls.forEach(control => control.disabled = true);
+  setBusy(true);
   error.textContent = "";
   statusLine.textContent = "Preparing previews…";
   const pending = [];
   try {
-    if (applyDesign) await upload();
+    if (applyDesign) {
+      await upload();
+      // A successful upload invalidates the old previews until both images decode.
+      previewsReady = false;
+    }
     const name = await (await request("/collection")).text();
     const blobs = await Promise.all(cards.map(async card =>
       (await request(`/${card.id}/${color}`)).blob()
@@ -56,14 +116,14 @@ async function refresh(applyDesign = false) {
     });
     document.querySelector("#collection").textContent = name;
     activeColor = color;
+    previewsReady = true;
     if (applyDesign) document.querySelector("section").scrollIntoView({ block: "nearest" });
   } catch (failure) {
     pending.forEach(image => URL.revokeObjectURL(image.src));
     palette.querySelector(`[value="${activeColor}"]`).checked = true;
     error.textContent = failure.message;
   } finally {
-    controls.forEach(control => control.disabled = false);
-    cards.forEach(card => card.disabled = !card.querySelector("img").src);
+    setBusy(false);
     statusLine.textContent = cards[0].disabled ? "" : "Select a product to enlarge the preview.";
   }
 }
@@ -83,4 +143,8 @@ for (const card of cards) {
 dialog.addEventListener("close", () => {
   if (!dialog.open) dialog.querySelector("img").removeAttribute("src");
 });
-refresh();
+for (const button of addButtons) {
+  button.addEventListener("click", () => updateCart(`/cart/${button.dataset.add}/${activeColor}`));
+}
+download.addEventListener("click", () => updateCart("/download"));
+updateCart("/cart").then(() => refresh());
