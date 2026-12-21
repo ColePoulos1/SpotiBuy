@@ -4,7 +4,7 @@
 
 The [local storefront](../README.md#open-the-local-storefront) and offline SVG CLI share the Rust renderer. Run `cargo run --locked -- shop` and open the printed address. One process owns one design and one [download cart](../README.md#download-a-collection). A reload retains both and resets the palette to Ink. Restart to restore the demo and empty the cart. See [architecture](ARCHITECTURE.md#local-storefront) for the HTTP and artwork boundaries.
 
-[Spotify lookup](../README.md#look-up-an-album-on-spotify) is optional. Only the album reference uses the network. The form keeps results in the page until another lookup or reload. Keep this separate from designs when adding products. See [provider boundaries](ARCHITECTURE.md#spotify-is-a-discovery-feature).
+[Spotify lookup](../README.md#look-up-an-album-on-spotify) is optional. Lookup leaves the design alone until **Use this album** applies the cover and names through the standard design form. After import the previews, color changes and cart work offline. See [Spotify album imports](ARCHITECTURE.md#spotify-album-imports).
 
 ## Verification
 
@@ -21,7 +21,7 @@ Each scenario starts and stops its own shop. The preview scenario checks the dem
 
 The checkout scenario adds two identical demo tees and a Forest poster with a hostile title, reloads, removes the first tee and inspects one ZIP. It compares each SVG byte for byte with its original preview, checks the filenames and manifest, and empties the cart. Empty downloads are disabled in the page and rejected by the server.
 
-The lookup scenario strips credentials from the shop environment. It exercises invalid links, foreign origins and disabled lookup on the real server, then intercepts the lookup and image requests in Chromium. It checks attributed text, absent art and a rate limit, unchanged draft fields and previews, and exact ZIP contents for items added before and after lookup. Rust tests inject synthetic token and album responses into the adapter.
+The lookup scenario strips credentials from the shop environment. It exercises invalid links, foreign origins and disabled lookup on the real server, then intercepts the lookup response in Chromium. It checks attributed text, absent art and a rate limit, unchanged draft fields before selection, exact cover bytes posted on selection, embedded previews and a ZIP containing both demo and imported designs. Rust tests inject synthetic token, album and cover responses into the adapter.
 
 Local Linux verification passed formatting, Clippy, unit and CLI tests, a release build and all three Chromium scenarios. Inspected desktop and narrow layouts and both enlarged products. Regenerating the demo SVGs produced no diff. CI runs rust and windows-unit on PRs. Run the Python scenarios separately.
 
@@ -31,7 +31,7 @@ Live Spotify credentials were not used. For a live smoke test follow the README 
 
 1. Add a vinyl sleeve and cassette to `Product` and the surface definitions in `src/lib.rs`. Render both from the existing demo and uploaded designs with all three colors. Preserve tee and poster output.
 2. Extend CLI parsing, usage and integration tests. Update the shop variant parser, product labels, preview cards, enlarged views, cart and ZIP manifest mapping. Check for assumptions about exactly two previews in `shop.js` and the browser tests.
-3. Verify all four products together at desktop and narrow thumbnail sizes and at full SVG export size. Check long titles, a non-square upload, color changes and exact preview-to-ZIP matches. Keep Spotify references out of all four products.
+3. Verify all four products together at desktop and narrow thumbnail sizes and at full SVG export size. Check long titles, a non-square upload, color changes and exact preview-to-ZIP matches. Check that a Spotify import works across all four products through the same upload path.
 4. Update README examples and product names, rerun verification and record the next agreed milestone here. No further milestone is currently specified.
 
 ## Repository operations

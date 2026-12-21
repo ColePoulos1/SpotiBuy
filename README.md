@@ -18,7 +18,7 @@ The first build needs dependencies. Once built, the shop works offline. Use one 
 
 ## Look up an album on Spotify
 
-This optional reference needs internet access. The demo, uploads, cart, downloads and CLI work without a Spotify account or credentials. The first Rust build also needs a C compiler and may need CMake for the TLS library.
+This optional lookup needs internet access. The demo, uploads, cart, downloads and CLI work without a Spotify account or credentials. The first Rust build also needs a C compiler and may need CMake for the TLS library.
 
 1. Use a Premium account with [Spotify Web API app access](https://developer.spotify.com/documentation/web-api/concepts/apps). In the [developer dashboard](https://developer.spotify.com/dashboard), create or select your own Web API app and find its Client ID and Client Secret. This uses app credentials for public metadata, with no listener login or callback.
 2. Build first. In Bash, start the shop from a subshell so the credentials stay out of shell history and disappear when you stop the server.
@@ -34,9 +34,13 @@ cargo build --locked
 )
 ```
 
-3. In **Album reference**, paste an HTTPS link like `https://open.spotify.com/album/<22-character-ID>` and select **Look up album**. A trailing slash and share query such as `?si=…` are fine. Use the canonical album link for localized or shortened URLs. Select the result to listen on Spotify.
+3. In **Spotify album**, paste an HTTPS link like `https://open.spotify.com/album/<22-character-ID>` and select **Look up album**. A trailing slash and share query such as `?si=…` are fine. Use the canonical album link for localized or shortened URLs. Select the result to listen on Spotify.
 
-Only the album ID goes into the catalog request. The shop checks the US catalog and your browser loads available artwork from Spotify’s image service. Nothing is copied to the design or cart. Reload to clear the reference. If access fails, check your app and restart with the correct credentials. For a request limit, wait before retrying. You can continue designing offline.
+4. Choose **Use this album** to apply its cover and names to both products. You can edit the names or replace the image in the design form and select **Apply design** again. Add products to the cart and download as usual. Earlier cart items keep their original designs.
+
+The shop looks up the album ID in the US catalog and downloads available artwork from Spotify’s image service. Looking up another record leaves your design intact. Once applied, the image is embedded in each SVG and the names appear in the ZIP manifest. Only use artwork you have permission to reproduce. Spotify access by itself does not grant reproduction rights.
+
+If access fails, check your app and restart with the correct credentials. For a request limit, wait before retrying. You can continue designing offline.
 
 ## Download a collection
 

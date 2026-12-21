@@ -34,7 +34,7 @@ fn reply(status: u16, mime: &str, body: impl Into<Vec<u8>>) -> Reply {
         ("Cross-Origin-Resource-Policy", "same-origin"),
         (
             "Content-Security-Policy",
-            "default-src 'self'; connect-src 'self' blob:; img-src 'self' blob: data: https://i.scdn.co; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            "default-src 'self'; connect-src 'self' blob:; img-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
         ),
     ] {
         response.add_header(Header::from_bytes(key, value).unwrap());

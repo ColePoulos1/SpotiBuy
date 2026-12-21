@@ -1,6 +1,7 @@
-//! Read-only album references. This module has no access to designs or the cart.
+//! Fetch album details and cover bytes for the upload form. This module has no access to designs or the cart.
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
+use spotibuy::MAX_BYTES;
 use std::{env, io::Read, time::Duration};
 use ureq::{
     Agent, Body,
@@ -87,21 +88,51 @@ fn fetch(
     if artists.is_empty() {
         return Err(UNAVAILABLE);
     }
-    let image = album["images"].as_array().and_then(|images| {
-        images
-            .iter()
-            .filter_map(|item| item["url"].as_str())
-            .find(|url| {
-                url.strip_prefix("https://i.scdn.co/image/")
-                    .is_some_and(|key| {
-                        !key.is_empty() && key.bytes().all(|b| b.is_ascii_alphanumeric())
-                    })
-            })
-    });
+    let image = album["images"]
+        .as_array()
+        .and_then(|images| {
+            images
+                .iter()
+                .filter_map(|item| item["url"].as_str())
+                .find_map(cover_request)
+        })
+        .and_then(|request| {
+            // Keep the album link available even if the CDN fails.
+            read_cover(send(request).ok()?)
+        });
     Ok(
         json!({"name": name, "artists": artists, "url": format!("{ALBUM}{id}"), "image": image})
             .to_string(),
     )
+}
+
+fn cover_request(url: &str) -> Option<Request<&'static str>> {
+    let key = url.strip_prefix("https://i.scdn.co/image/")?;
+    if key.is_empty() || key.len() > 128 || !key.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        return None;
+    }
+    // Never forward API authorization to the image service.
+    Request::get(format!("https://i.scdn.co/image/{key}"))
+        .body("")
+        .ok()
+}
+
+fn read_cover(mut response: Response<Body>) -> Option<String> {
+    if response.status() != 200 {
+        return None;
+    }
+    let bytes = response
+        .body_mut()
+        .with_config()
+        .limit(MAX_BYTES as u64)
+        .read_to_vec()
+        .ok()?;
+    let mime = match image::guess_format(&bytes).ok()? {
+        image::ImageFormat::Png => "image/png",
+        image::ImageFormat::Jpeg => "image/jpeg",
+        _ => return None,
+    };
+    Some(format!("data:{mime};base64,{}", STANDARD.encode(bytes)))
 }
 
 fn nonempty(value: &Value) -> Option<&str> {
@@ -183,7 +214,8 @@ mod tests {
     }
 
     #[test]
-    fn only_returns_attributed_album_fields_and_trusted_art() {
+    fn returns_album_details_and_downloads_only_trusted_art() {
+        let png = include_bytes!("../../tests/cover.png");
         for (images, expected) in [
             (json!([]), Value::Null),
             (
@@ -192,7 +224,7 @@ mod tests {
             ),
             (
                 json!([{"url":"https://i.scdn.co/image/abc123"}]),
-                json!("https://i.scdn.co/image/abc123"),
+                json!(format!("data:image/png;base64,{}", STANDARD.encode(png))),
             ),
         ] {
             let result = fetch(ID, "app", "secret", |request| {
@@ -203,6 +235,10 @@ mod tests {
                     return Ok(response(200, json!({"access_token":"test-token"})));
                 }
                 assert_eq!(request.method(), "GET");
+                if request.uri() == "https://i.scdn.co/image/abc123" {
+                    assert!(!request.headers().contains_key("Authorization"));
+                    return Ok(Response::new(Body::builder().data(png.to_vec())));
+                }
                 assert_eq!(request.uri().to_string(), format!("https://api.spotify.com/v1/albums/{ID}?market=US"));
                 assert_eq!(request.headers()["Authorization"], "Bearer test-token");
                 Ok(response(200, json!({
@@ -217,6 +253,13 @@ mod tests {
                 })
             );
         }
+    }
+
+    #[test]
+    fn invalid_art_is_unavailable() {
+        assert!(cover_request("https://i.scdn.co/image/../other").is_none());
+        assert!(read_cover(response(200, json!("not an image"))).is_none());
+        assert!(read_cover(response(302, Value::Null)).is_none());
     }
 
     #[test]

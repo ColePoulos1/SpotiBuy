@@ -17,7 +17,8 @@ async function request(path, options) {
   return response;
 }
 
-// Album references live only in this form. Lookup never submits design inputs.
+// Only an explicit selection replaces the local draft.
+const useAlbum = document.querySelector("#use-album");
 const spotify = document.querySelector("#spotify");
 spotify.addEventListener("submit", async event => {
   event.preventDefault();
@@ -27,6 +28,8 @@ spotify.addEventListener("submit", async event => {
   const art = spotify.querySelector("#album-art");
   fields.disabled = true;
   reference.hidden = true;
+  useAlbum.hidden = true;
+  useAlbum.onclick = null;
   status.classList.remove("error");
   status.textContent = "Looking up album…";
   try {
@@ -37,13 +40,32 @@ spotify.addEventListener("submit", async event => {
     spotify.querySelector("#album-artists").textContent = artists.join(", ");
     art.hidden = true;
     art.removeAttribute("src");
-    if (image && image.startsWith("https://i.scdn.co/")) {
-      art.onerror = () => { art.hidden = true; };
-      art.src = image;
-      art.hidden = false;
-    }
     reference.hidden = false;
+    status.textContent = "No usable cover available. Choose another album or upload a file.";
+    if (!image) return;
+    art.src = image;
+    try {
+      await art.decode();
+    } catch {
+      return;
+    }
+    art.hidden = false;
     status.textContent = "";
+    useAlbum.hidden = false;
+    useAlbum.onclick = () => {
+      const [prefix, data] = image.split(",");
+      const png = prefix === "data:image/png;base64";
+      const bytes = Uint8Array.from(atob(data), char => char.charCodeAt(0));
+      const files = new DataTransfer();
+      files.items.add(new File([bytes], png ? "cover.png" : "cover.jpg", {
+        type: png ? "image/png" : "image/jpeg",
+      }));
+      const { artist, album, cover } = form.elements;
+      artist.value = artists.join(", ");
+      album.value = name;
+      cover.files = files.files;
+      form.requestSubmit();
+    };
   } catch (failure) {
     status.classList.add("error");
     status.textContent = failure.message;
@@ -69,7 +91,7 @@ async function upload() {
 
 // Serialize changes so each add captures the design and color on screen.
 function setBusy(busy) {
-  form.querySelector("fieldset").disabled = palette.disabled = busy;
+  useAlbum.disabled = form.querySelector("fieldset").disabled = palette.disabled = busy;
   for (const card of cards) card.disabled = busy || !card.querySelector("img").src;
   for (const button of addButtons) button.disabled = busy || !previewsReady;
   for (const button of cart.querySelectorAll("button")) button.disabled = busy;

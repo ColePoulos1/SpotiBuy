@@ -1,5 +1,6 @@
 """Run after cargo build --locked. Requires Python Playwright and Chromium."""
 
+import base64
 import json
 import os
 import shutil
@@ -108,13 +109,13 @@ def lookup(page, url):
     album.fill("My draft album")
 
     link = "https://open.spotify.com/album/0123456789ABCDEFGHIJKL"
-    image = "https://i.scdn.co/image/fixture"
+    cover = Path("tests/cover.png").read_bytes()
+    image = "data:image/png;base64," + base64.b64encode(cover).decode()
     record = {"url": link, "name": "<em>Unreleased</em>", "artists": ["A & B", "C"], "image": image}
     page.get_by_label("Spotify album link").fill(link + "?si=test")
     submit = page.get_by_role("button", name="Look up album")
     submit.click()
     expect(page.locator("#spotify-status")).to_contain_text("Spotify lookup is off")
-    page.route("https://i.scdn.co/**", lambda route: route.fulfill(path="tests/cover.png"))
     page.route(endpoint, lambda route: route.fulfill(json=record))
     with page.expect_request(endpoint) as request:
         submit.click()
@@ -131,6 +132,20 @@ def lookup(page, url):
     expect(artist).to_have_value("My draft artist")
     expect(album).to_have_value("My draft album")
     assert snapshot(page, "tee") == tee and snapshot(page, "poster") == poster
+    use = page.get_by_role("button", name="Use this album")
+    with page.expect_request(url + "/design") as upload:
+        use.click()
+    assert upload.value.post_data_buffer == cover
+    title = "A & B, C — <em>Unreleased</em>"
+    expect(page.locator("#collection")).to_have_text(title)
+    expect(artist).to_have_value("A & B, C")
+    expect(album).to_have_value(record["name"])
+    new_tee = snapshot(page, "tee")
+    poster = snapshot(page, "poster")
+    for svg in (new_tee, poster):
+        root = ElementTree.fromstring(svg)
+        assert root.find("{*}title").text.startswith(title + " — ")
+        assert root.find(".//{*}image").get("href").startswith("data:image/png;base64,")
     page.get_by_role("button", name="Add poster").click()
     expect(rows).to_have_count(2)
 
@@ -138,13 +153,14 @@ def lookup(page, url):
     submit.click()
     expect(reference).to_contain_text("No cover")
     expect(art).to_be_hidden()
+    expect(use).to_be_hidden()
     message = "Spotify rate limit reached. Try again later."
     page.route(endpoint, lambda route: route.fulfill(status=429, body=message))
     submit.click()
     expect(page.locator("#spotify-status")).to_have_text(message)
     expect(rows).to_have_count(2)
-    expect(page.locator("#collection")).to_have_text("Night Transit — Last Train")
-    assert snapshot(page, "tee") == tee and snapshot(page, "poster") == poster
+    expect(page.locator("#collection")).to_have_text(title)
+    assert snapshot(page, "tee") == new_tee and snapshot(page, "poster") == poster
     with page.expect_download() as event:
         page.get_by_role("button", name="Download ZIP").click()
     with ZipFile(event.value.path()) as archive:
@@ -153,7 +169,7 @@ def lookup(page, url):
         assert archive.read("item-2.svg") == poster
         assert json.loads(archive.read("manifest.json")) == [
             {"file": f"item-{i}.svg", "product": product, "color": "ink",
-             "design": "Night Transit — Last Train"}
+             "design": "Night Transit — Last Train" if i == 1 else title}
             for i, product in enumerate(("tee", "poster"), 1)
         ]
 

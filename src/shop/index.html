@@ -53,8 +53,8 @@
       </div>
       <p role="status"></p>
       <form id="spotify">
-        <h2>Album reference</h2>
-        <p>Optional online lookup. Spotify artwork and details stay out of your designs and downloads.</p>
+        <h2>Spotify album</h2>
+        <p>Look up an album online. Use its cover and details in your previews and downloads if you have permission.</p>
         <fieldset>
           <label>Spotify album link
             <input name="link" type="url" required maxlength="2048" placeholder="https://open.spotify.com/album/…">
@@ -71,6 +71,7 @@
             <u>Listen on Spotify</u>
           </div>
         </a>
+        <button id="use-album" type="button" hidden>Use this album</button>
       </form>
     </section>
     <aside aria-labelledby="cart-title">
