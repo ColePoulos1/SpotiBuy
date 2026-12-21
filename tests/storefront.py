@@ -1,5 +1,6 @@
 """Run after cargo build --locked. Requires Python Playwright and Chromium."""
 
+import base64
 import json
 import os
 import shutil
@@ -29,6 +30,11 @@ def inspect_product(page, product, color):
     return svg.find(".//{*}image").get("href")
 
 
+def snapshot(page, product):
+    image = page.locator(f"#{product} img")
+    return image.evaluate("img => fetch(img.src).then(r => r.text())").encode()
+
+
 def checkout(page, url):
     page.goto(url)
     download = page.get_by_role("button", name="Download ZIP")
@@ -41,13 +47,9 @@ def checkout(page, url):
         assert page.request.post(url + path, headers={"Origin": url}).status == 404
     assert page.request.post(url + "/download", headers={"Origin": url}).status == 409
 
-    def snapshot(product):
-        image = page.locator(f"#{product} img")
-        return image.evaluate("img => fetch(img.src).then(r => r.text())").encode()
-
     add = page.get_by_role("button", name="Add tee")
     expect(add).to_be_enabled()
-    tee = snapshot("tee")
+    tee = snapshot(page, "tee")
     add.click()
     add.click()
     expect(rows).to_have_count(2)
@@ -60,7 +62,7 @@ def checkout(page, url):
     page.get_by_label("Forest", exact=True).check()
     add_print = page.get_by_role("button", name="Add poster")
     expect(add_print).to_be_enabled()
-    poster = snapshot("poster")
+    poster = snapshot(page, "poster")
     add_print.click()
     expect(rows).to_have_count(3)
     expect(rows.last).to_contain_text(artist)
@@ -85,6 +87,91 @@ def checkout(page, url):
         rows.first.get_by_role("button", name="Remove").click()
         expect(rows).to_have_count(count)
     expect(download).to_be_disabled()
+
+
+def lookup(page, url):
+    page.goto(url)
+    endpoint = url + "/spotify"
+    assert page.request.post(endpoint, headers={"Origin": "https://example.org"}).status == 403
+    assert page.request.post(endpoint, headers={"Origin": url},
+                             data="https://open.spotify.com/album/bad").status == 400
+
+    add = page.get_by_role("button", name="Add tee")
+    expect(add).to_be_enabled()
+    tee = snapshot(page, "tee")
+    poster = snapshot(page, "poster")
+    add.click()
+    rows = page.locator("#cart li")
+    expect(rows).to_have_count(1)
+    artist = page.get_by_label("Artist", exact=True)
+    album = page.get_by_label("Album", exact=True)
+    artist.fill("My draft artist")
+    album.fill("My draft album")
+
+    link = "https://open.spotify.com/album/0123456789ABCDEFGHIJKL"
+    cover = Path("tests/cover.png").read_bytes()
+    image = "data:image/png;base64," + base64.b64encode(cover).decode()
+    record = {"url": link, "name": "<em>Unreleased</em>", "artists": ["A & B", "C"], "image": image}
+    page.get_by_label("Spotify album link").fill(link + "?si=test")
+    submit = page.get_by_role("button", name="Look up album")
+    submit.click()
+    expect(page.locator("#spotify-status")).to_contain_text("Spotify lookup is off")
+    page.route(endpoint, lambda route: route.fulfill(json=record))
+    with page.expect_request(endpoint) as request:
+        submit.click()
+    assert request.value.method == "POST" and request.value.post_data == link + "?si=test"
+    reference = page.locator("#reference")
+    expect(reference).to_have_attribute("href", link)
+    expect(reference).to_contain_text("Listen on Spotify")
+    expect(reference).to_contain_text(record["name"])
+    expect(reference).to_contain_text("A & B, C")
+    art = page.locator("#album-art")
+    expect(art).to_have_attribute("src", image)
+    expect(art).to_be_visible()
+    art.evaluate("img => img.decode()")
+    expect(artist).to_have_value("My draft artist")
+    expect(album).to_have_value("My draft album")
+    assert snapshot(page, "tee") == tee and snapshot(page, "poster") == poster
+    use = page.get_by_role("button", name="Use this album")
+    with page.expect_request(url + "/design") as upload:
+        use.click()
+    assert upload.value.post_data_buffer == cover
+    title = "A & B, C — <em>Unreleased</em>"
+    expect(page.locator("#collection")).to_have_text(title)
+    expect(artist).to_have_value("A & B, C")
+    expect(album).to_have_value(record["name"])
+    new_tee = snapshot(page, "tee")
+    poster = snapshot(page, "poster")
+    for svg in (new_tee, poster):
+        root = ElementTree.fromstring(svg)
+        assert root.find("{*}title").text.startswith(title + " — ")
+        assert root.find(".//{*}image").get("href").startswith("data:image/png;base64,")
+    page.get_by_role("button", name="Add poster").click()
+    expect(rows).to_have_count(2)
+
+    record.update(name="No cover", image=None)
+    submit.click()
+    expect(reference).to_contain_text("No cover")
+    expect(art).to_be_hidden()
+    expect(use).to_be_hidden()
+    message = "Spotify rate limit reached. Try again later."
+    page.route(endpoint, lambda route: route.fulfill(status=429, body=message))
+    submit.click()
+    expect(page.locator("#spotify-status")).to_have_text(message)
+    expect(rows).to_have_count(2)
+    expect(page.locator("#collection")).to_have_text(title)
+    assert snapshot(page, "tee") == new_tee and snapshot(page, "poster") == poster
+    with page.expect_download() as event:
+        page.get_by_role("button", name="Download ZIP").click()
+    with ZipFile(event.value.path()) as archive:
+        assert sorted(archive.namelist()) == ["item-1.svg", "item-2.svg", "manifest.json"]
+        assert archive.read("item-1.svg") == tee
+        assert archive.read("item-2.svg") == poster
+        assert json.loads(archive.read("manifest.json")) == [
+            {"file": f"item-{i}.svg", "product": product, "color": "ink",
+             "design": "Night Transit — Last Train" if i == 1 else title}
+            for i, product in enumerate(("tee", "poster"), 1)
+        ]
 
 
 def exercise(page, url):
@@ -120,7 +207,10 @@ def exercise(page, url):
 
 def run(test):
     binary = Path(os.environ.get("CARGO_TARGET_DIR", "target")) / "debug" / "spotibuy"
-    with subprocess.Popen([binary, "shop"], stdout=subprocess.PIPE, text=True) as server:
+    env = os.environ.copy()
+    env.pop("SPOTIFY_CLIENT_ID", None)
+    env.pop("SPOTIFY_CLIENT_SECRET", None)
+    with subprocess.Popen([binary, "shop"], env=env, stdout=subprocess.PIPE, text=True) as server:
         try:
             address = server.stdout.readline().strip()
             assert address.startswith("http://127.0.0.1:")
@@ -135,3 +225,4 @@ def run(test):
 if __name__ == "__main__":
     run(exercise)
     run(checkout)
+    run(lookup)

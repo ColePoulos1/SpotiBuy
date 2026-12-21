@@ -16,6 +16,32 @@ Open the printed `http://127.0.0.1:…` address in a browser on the same compute
 
 The first build needs dependencies. Once built, the shop works offline. Use one tab on a trusted computer. The process shares one design and cart across tabs. Reloading keeps both and resets the palette to Ink. Stopping the shop with Ctrl+C clears both.
 
+## Look up an album on Spotify
+
+This optional lookup needs internet access. The demo, uploads, cart, downloads and CLI work without a Spotify account or credentials. The first Rust build also needs a C compiler and may need CMake for the TLS library.
+
+1. Use a Premium account with [Spotify Web API app access](https://developer.spotify.com/documentation/web-api/concepts/apps). In the [developer dashboard](https://developer.spotify.com/dashboard), create or select your own Web API app and find its Client ID and Client Secret. This uses app credentials for public metadata, with no listener login or callback.
+2. Build first. In Bash, start the shop from a subshell so the credentials stay out of shell history and disappear when you stop the server.
+
+```bash
+cargo build --locked
+(
+  read -rp 'Spotify Client ID: ' SPOTIFY_CLIENT_ID
+  read -rsp 'Spotify Client Secret: ' SPOTIFY_CLIENT_SECRET
+  echo
+  export SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET
+  ./target/debug/spotibuy shop
+)
+```
+
+3. In **Spotify album**, paste an HTTPS link like `https://open.spotify.com/album/<22-character-ID>` and select **Look up album**. A trailing slash and share query such as `?si=…` are fine. Use the canonical album link for localized or shortened URLs. Select the result to listen on Spotify.
+
+4. Choose **Use this album** to apply its cover and names to both products. You can edit the names or replace the image in the design form and select **Apply design** again. Add products to the cart and download as usual. Earlier cart items keep their original designs.
+
+The shop looks up the album ID in the US catalog and downloads available artwork from Spotify’s image service. Looking up another record leaves your design intact. Once applied, the image is embedded in each SVG and the names appear in the ZIP manifest. Only use artwork you have permission to reproduce. Spotify access by itself does not grant reproduction rights.
+
+If access fails, check your app and restart with the correct credentials. For a request limit, wait before retrying. You can continue designing offline.
+
 ## Download a collection
 
 Choose **Add tee** or **Add poster** to save the current design and color. You can change the collection and add more mockups without changing earlier items. Each copy has its own **Remove** button. The cart holds up to 100 items and 128 MiB of rendered SVGs in total.
@@ -34,7 +60,7 @@ Products are `tee` or `poster`. Colors are `ink`, `forest` or `wine`. The names 
 
 ## Render the first collection
 
-The Rust starter renders two standalone SVGs for *Last Train* by Night Transit, a fictional release with original art. It works offline. You can also bring your own cover. Spotify lookup is planned.
+The Rust starter renders two standalone SVGs for *Last Train* by Night Transit, a fictional release with original art. It works offline. You can also bring your own cover.
 
 In Bash, run either command and open the resulting file in a browser.
 

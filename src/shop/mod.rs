@@ -1,6 +1,7 @@
 //! One local session per process. Serialize edits and renders so a rejected
 //! upload never touches the active design.
 mod cart;
+mod spotify;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use cart::Cart;
@@ -67,6 +68,13 @@ fn route(request: &mut Request, host: &str, design: &mut Design, cart: &mut Cart
         ),
         (&Method::Get, "/style.css") => reply(200, "text/css", include_str!("style.css")),
         (&Method::Get, "/collection") => reply(200, TEXT, design.title()),
+        (&Method::Get, "/spotify-logo.svg") => {
+            reply(200, "image/svg+xml", include_str!("spotify-logo.svg"))
+        }
+        (&Method::Post, "/spotify") => match spotify::lookup(request.as_reader()) {
+            Ok(album) => reply(200, "application/json", album),
+            Err((status, message)) => reply(status, TEXT, message),
+        },
         (&Method::Post, "/design") => match upload(request) {
             Ok(next) => {
                 *design = next;
