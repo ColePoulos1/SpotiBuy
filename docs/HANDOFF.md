@@ -2,28 +2,27 @@
 
 ## Current baseline
 
-The first Rust commit replaces the legacy app. The two demo products share one design. Both SVG previews were rendered and visually checked. Local verification covers formatting, lint, three tests and a release build. There is no live provider, server, account setup, or persistent state.
+The offline Rust CLI supports the built-in collection and local PNG/JPEG designs. See [README](../README.md) for commands, limits and example output. The original demo previews are unchanged. The custom examples use the original sunset in `tests/cover.png`. Run the README loop from the repository root and copy its two outputs to `docs/images/` to refresh them.
 
-## Next PR — Design a collection from a local cover
+Local verification covered formatting, Clippy, five unit tests, four CLI tests and the release build with `bash scripts/verify.sh`. The CLI tests compare the demo files, exercise invalid inputs, move both products away from their sources, delete the sources, parse XML and compare embedded pixels for both formats. All four examples were inspected in offline Chromium. Check the PR for the hosted rust and windows-unit results.
 
-Start with a failing CLI test for this proposed interface.
+Remaining gaps include system font differences, camera orientation metadata and animated covers. Only static pixels are exported. There is no storefront, persistent state or provider integration.
 
-```sh
-cargo run -- tee --cover cover.png --artist "Night Transit" --album "Last Train" > custom.svg
-```
+## Next PR — Local storefront
 
-1. Extract the design and product surface from render_demo. Keep the existing one-argument commands working.
-2. Accept PNG and JPEG via explicit local paths. Limit compressed bytes and decoded dimensions before full allocation. Reject malformed files and unsupported formats. Document limits and how non-square images fit.
-3. Render the same input on both products. Embed the image, escape XML text, and handle long titles and Unicode. Keep filesystem errors actionable on stderr with nonzero status and no partial SVG.
-4. Test with a tiny original fixture, invalid bytes, oversized dimensions, missing files, and text containing XML special characters. Parse output as XML and verify it still works after moving it away from the source file.
+Start with a failing interaction test that chooses `tests/cover.png` once, switches from tee to poster, changes the product color and returns to the tee. Verify the artwork and names survive without reopening the file.
 
-Done when both custom products open offline, the original previews remain reproducible, and both CI jobs pass. Include example output in the PR.
+1. Pick a local UI adapter and document how to launch it. Keep the CLI and offline demo working. Label the shop as fictional and make clear that nothing can be purchased.
+2. Keep one validated `Design` in memory. Use `Design::from_cover` for custom artwork and `Design::demo` for a starting collection. Show input errors without losing the previous valid design.
+3. Show both products and let the visitor open a large preview. Add a small palette of trusted surface colors to the renderer, preserving the current default and keeping color independent of the artwork.
+4. Test switching products, inspecting a preview, changing color and recovering from a bad file. Run the standard verification and inspect both product sizes. Record the UI test command here.
+
+Done when someone can choose artwork once, browse both products, enlarge a preview and change color offline without losing the design. Leave cart and archive work for the next milestone.
 
 ## Following milestones
 
 | Milestone | Acceptance criteria |
 | --- | --- |
-| Local storefront | Choose artwork once, browse both products, inspect a large preview, and change a color without losing the design. Show a clear fictional shop label. |
 | Download checkout | Add and remove variants, then download one archive with unique safe filenames and a manifest. Test duplicate items and empty carts. Never ask for payment or shipping details. |
 | Spotify lookup | Validate an album URL locally, fetch from a fixed Spotify endpoint, show an attributed album reference and keep independent artwork selection. Test invalid links, missing art, auth failures and rate limits with mocks. |
 | More products | Add a vinyl sleeve and cassette using the same design. Verify layout at thumbnail and export sizes. |

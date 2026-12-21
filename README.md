@@ -6,7 +6,7 @@ An imaginary merch store for your favorite records. The goal is to pick an album
 
 ## Try the first collection
 
-The Rust starter renders two standalone SVGs for *Last Train* by Night Transit, a fictional release with original art. It works offline. Custom uploads, Spotify lookup, and the storefront are planned.
+The Rust starter renders two standalone SVGs for *Last Train* by Night Transit, a fictional release with original art. It works offline. You can also bring your own cover. The storefront and Spotify lookup are planned.
 
 Install [stable Rust](https://rustup.rs/) with the default profile. In Bash, run either command and open the resulting file in a browser.
 
@@ -16,6 +16,25 @@ cargo run --locked -- poster > print.svg
 ```
 
 The CLI writes SVG to stdout. Choose fresh filenames since redirection replaces existing files. Run `bash scripts/verify.sh` for formatting, Clippy, tests, and a release build.
+
+## Make a collection from a local cover
+
+Use artwork you created or have permission to transform. Try the included original landscape image, then substitute your own PNG or JPEG path and names.
+
+```sh
+for product in tee poster; do
+  cargo run --quiet --locked -- "$product" --cover tests/cover.png \
+    --artist "Tidal Hours" --album "Below the Horizon" > "custom-$product.svg"
+done
+```
+
+<img src="docs/images/custom-tee.svg" width="44%" alt="Tidal Hours tee with a sunset over teal waves"> <img src="docs/images/custom-poster.svg" width="44%" alt="Matching Below the Horizon poster">
+
+Supply all three options once, in any order. Files are limited to 8 MiB and 4096 pixels on each axis. Format is detected from the contents. Files must end at the PNG or JPEG end marker. For best results export a still image with rotation already applied.
+
+Each SVG embeds fresh PNG pixels. You can move it anywhere and open it offline. The full cover fits inside a centered square without stretching or cropping. Unused space shows the product color. Long captions use an ellipsis after 20 artist or 32 album characters, keeping combined characters together. The SVG title retains both full names.
+
+Errors go to stderr with no SVG on stdout. Shell redirection can still create or truncate a file when a command fails.
 
 ## Continue development
 
