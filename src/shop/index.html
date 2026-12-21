@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SpotiBuy · Merch studio</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/shop.js"></script>
+</head>
+<body>
+  <header>
+    <strong><span class="record"></span>SpotiBuy</strong>
+    <span>Fictional store · Nothing is for sale</span>
+  </header>
+  <main>
+    <form id="design">
+      <h1>Merch studio</h1>
+      <p>Make a matching set with your own artwork or a cover you have permission to use.</p>
+      <fieldset>
+        <label>Artist<input name="artist" maxlength="128" required placeholder="Artist name"></label>
+        <label>Album<input name="album" maxlength="128" required placeholder="Album title"></label>
+        <label>Cover art<input name="cover" type="file" required accept="image/png,image/jpeg" aria-describedby="limits"></label>
+        <small id="limits">PNG or JPEG · Up to 8 MiB · 4096 × 4096 px max</small>
+        <button type="submit">Apply design</button>
+      </fieldset>
+      <p role="alert"></p>
+    </form>
+    <section aria-labelledby="collection">
+      <div class="eyebrow">Current collection</div>
+      <h2 id="collection" aria-live="polite">Loading…</h2>
+      <fieldset id="palette">
+        <legend>Surface color</legend>
+        <label><input type="radio" name="color" value="ink" checked>Ink</label>
+        <label><input type="radio" name="color" value="forest">Forest</label>
+        <label><input type="radio" name="color" value="wine">Wine</label>
+      </fieldset>
+      <div class="products">
+        <button id="tee" disabled aria-haspopup="dialog">
+          <img alt="" width="800" height="900">
+          <span>Tour tee</span>
+        </button>
+        <button id="poster" disabled aria-haspopup="dialog">
+          <img alt="" width="800" height="900">
+          <span>Art print</span>
+        </button>
+      </div>
+      <p role="status"></p>
+    </section>
+  </main>
+  <dialog aria-labelledby="preview">
+    <form method="dialog">
+      <strong id="preview"></strong>
+      <button aria-label="Close preview">×</button>
+    </form>
+    <img alt="">
+  </dialog>
+</body>
+</html>

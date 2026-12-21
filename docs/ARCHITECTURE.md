@@ -12,9 +12,13 @@ The library and CLI share one package so a new contributor can follow a request 
 
 The renderer escapes XML text and shortens visible captions at grapheme boundaries before escaping. Font availability varies by machine. Test markup and embedded pixels deterministically, then inspect the previews in a browser.
 
-## Next boundary
+## Local storefront
 
-The storefront should request mockups from the same renderer. Start with a local process and in-memory cart. Choose between a web adapter and desktop shell once the local design API works. A database and accounts can wait until a specific persistence need appears.
+`spotibuy shop` runs a single-user HTTP adapter in `src/shop/mod.rs`. Rust embeds the HTML, CSS and JavaScript at build time. No JavaScript build or external service is required. The process binds IPv4 loopback on an OS-assigned port, checks Host and requires a matching Origin for edits. It serves only explicit routes and disables caching. Anyone with local process access may reach this unauthenticated session. Keep it off shared networks and avoid concurrent tabs.
+
+The server starts with `Design::demo()`. The form posts raw file bytes and base64-encoded UTF-8 names in two headers to preserve Unicode. The adapter bounds the read and validates both names before replacing the current value with a successful `Design::from_cover` result. The browser reads the collection title as plain text and inserts it with `textContent`.
+
+The selected color lives in the page. Product and color paths map to closed Rust enums. `Design::render_in` sets only the surface fill and `render` defaults to Ink. The page decodes both SVG blobs before replacing the pair, revokes superseded URLs and reuses the selected image for the dialog. Changing color needs no file read or upload.
 
 ## Spotify is a discovery feature
 

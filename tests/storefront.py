@@ -28,7 +28,12 @@ def inspect_product(page, product, color):
 
 
 def exercise(page, url):
+    uploads = []
+    page.on("request", lambda req: uploads.append(req.url) if req.method == "POST" else None)
     page.goto(url)
+    expect(page.locator("#collection")).to_have_text("Night Transit — Last Train")
+    assert page.request.post(url + "/design", headers={"Origin": "https://example.org"}).status == 403
+    assert page.request.get(url + "/tee/unknown").status == 404
     page.get_by_label("Artist", exact=True).fill("Tidal Hours")
     page.get_by_label("Album", exact=True).fill("Below the Horizon")
     cover = page.locator('input[type=file]')
@@ -41,10 +46,16 @@ def exercise(page, url):
     assert inspect_product(page, "poster", "#20212b") == art
     page.get_by_label("Forest", exact=True).check()
     assert inspect_product(page, "tee", "#214c40") == art
+    assert uploads == [url + "/design"]
+    page.get_by_label("Artist", exact=True).fill("Rejected artist")
     cover.set_input_files({"name": "bad.png", "mimeType": "image/png", "buffer": b"invalid"})
     apply.click()
     expect(page.get_by_role("alert")).to_have_text("expected a PNG or JPEG cover")
     assert inspect_product(page, "poster", "#214c40") == art
+    # Force a new render to check the server kept the design too.
+    page.get_by_label("Wine", exact=True).check()
+    assert inspect_product(page, "tee", "#672838") == art
+    assert uploads == [url + "/design"] * 2
 
 
 if __name__ == "__main__":
