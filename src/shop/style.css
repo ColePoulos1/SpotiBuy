@@ -87,9 +87,8 @@ legend { float: left; padding: 0; }
 #palette input[value=forest] { background: #214c40; }
 #palette input[value=wine] { background: #672838; }
 #palette input:checked { box-shadow: 0 0 0 2px #f9f7f1, 0 0 0 4px #20212b; }
-.products { display: grid; grid-template-columns: 1fr 1fr; gap: 4%; }
+.products { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.5rem 4%; }
 .products > div, section, aside { min-width: 0; }
-section { grid-row: span 2; }
 .products button { width: 100%; }
 .products img { display: block; width: 100%; height: auto; aspect-ratio: 8/9; border-radius: .6rem; }
 .products span { margin-top: .65rem; font-size: 1.25rem; letter-spacing: -.03em; }
@@ -108,7 +107,7 @@ section { grid-row: span 2; }
 #download:disabled { background: #676673; cursor: default; }
 aside, #spotify { border-top: 2px solid; padding-top: 1.25rem; }
 #cart-title, #spotify h2 { font-size: 1.6rem; }
-#spotify { margin-top: 2rem; }
+#spotify { min-width: 0; }
 #spotify fieldset { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
 #spotify label { flex: 1 1 16rem; min-width: 0; }
 #spotify button { width: auto; padding-inline: 1.25rem; }
@@ -142,10 +141,17 @@ dialog::backdrop { background: #161524c9; }
 dialog img { display: block; width: min(92vw, calc((94dvh - 4rem) * 8 / 9)); }
 dialog form { padding: 0 1rem; height: 3.5rem; }
 dialog button { font-size: 1.8rem; width: 2.75rem; }
+@media (min-width: 1200px) {
+  .products { grid-template-columns: repeat(4, 1fr); column-gap: 2.5%; }
+  .products span { font-size: 1.1rem; }
+}
+@media (800px < width < 1200px) {
+  section { grid-area: 1 / 2 / span 3; }
+}
 @media (max-width: 800px) {
   main { display: flex; flex-direction: column; gap: 2rem; }
   section { order: -1; }
-  #design { order: 1; }
+  aside { order: -1; }
   #album-art { border-radius: 4px; }
   header { font-size: .75rem; }
   #palette { gap: .85rem; }

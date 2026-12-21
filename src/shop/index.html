@@ -50,29 +50,22 @@
           </button>
           <button data-add="poster" disabled>Add poster</button>
         </div>
+        <div>
+          <button id="vinyl" disabled aria-haspopup="dialog">
+            <img alt="" width="800" height="900">
+            <span>Vinyl sleeve</span>
+          </button>
+          <button data-add="vinyl" disabled>Add vinyl</button>
+        </div>
+        <div>
+          <button id="cassette" disabled aria-haspopup="dialog">
+            <img alt="" width="800" height="900">
+            <span>Cassette</span>
+          </button>
+          <button data-add="cassette" disabled>Add cassette</button>
+        </div>
       </div>
       <p role="status"></p>
-      <form id="spotify">
-        <h2>Spotify album</h2>
-        <p>Look up an album online. Use its cover and details in your previews and downloads if you have permission.</p>
-        <fieldset>
-          <label>Spotify album link
-            <input name="link" type="url" required maxlength="2048" placeholder="https://open.spotify.com/album/…">
-          </label>
-          <button type="submit">Look up album</button>
-        </fieldset>
-        <p id="spotify-status" aria-live="polite"></p>
-        <a id="reference" target="_blank" rel="noreferrer" aria-live="polite" hidden>
-          <img id="album-art" referrerpolicy="no-referrer" alt="" hidden>
-          <div>
-            <img src="/spotify-logo.svg" alt="Spotify" width="88">
-            <strong id="album-name"></strong>
-            <span id="album-artists"></span>
-            <u>Listen on Spotify</u>
-          </div>
-        </a>
-        <button id="use-album" type="button" hidden>Use this album</button>
-      </form>
     </section>
     <aside aria-labelledby="cart-title">
       <h2 id="cart-title">Your cart</h2>
@@ -82,6 +75,27 @@
       <small>Fictional store · Free SVG mockups only</small>
       <p id="cart-error" aria-live="assertive"></p>
     </aside>
+    <form id="spotify">
+      <h2>Spotify album</h2>
+      <p>Look up an album online. Use its cover and details in your previews and downloads if you have permission.</p>
+      <fieldset>
+        <label>Spotify album link
+          <input name="link" type="url" required maxlength="2048" placeholder="https://open.spotify.com/album/…">
+        </label>
+        <button type="submit">Look up album</button>
+      </fieldset>
+      <p id="spotify-status" aria-live="polite"></p>
+      <a id="reference" target="_blank" rel="noreferrer" aria-live="polite" hidden>
+        <img id="album-art" referrerpolicy="no-referrer" alt="" hidden>
+        <div>
+          <img src="/spotify-logo.svg" alt="Spotify" width="88">
+          <strong id="album-name"></strong>
+          <span id="album-artists"></span>
+          <u>Listen on Spotify</u>
+        </div>
+      </a>
+      <button id="use-album" type="button" hidden>Use this album</button>
+    </form>
   </main>
   <dialog aria-labelledby="preview">
     <form method="dialog">

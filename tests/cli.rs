@@ -10,10 +10,12 @@ const ARTIST: &str = "海 & <月>";
 const ALBUM: &str = r#"A "B" 'C' & 🎵"#;
 
 #[test]
-fn reproduces_original_previews() {
+fn reproduces_demo_previews() {
     for (product, preview) in [
         ("tee", include_str!("../docs/images/tee.svg")),
         ("poster", include_str!("../docs/images/poster.svg")),
+        ("vinyl", include_str!("../docs/images/vinyl.svg")),
+        ("cassette", include_str!("../docs/images/cassette.svg")),
     ] {
         let result = Command::new(BIN).arg(product).output().unwrap();
         assert!(result.status.success());
@@ -28,7 +30,7 @@ fn reproduces_original_previews() {
 fn rejects_bad_arguments_without_emitting_art() {
     for args in [
         vec![],
-        vec!["vinyl"],
+        vec!["unknown"],
         vec!["tee", "poster"],
         vec!["tee", "--cover", "tests/cover.png"],
         vec!["poster", "--artist", "A", "--album", "B", "--cover"],
@@ -47,7 +49,7 @@ fn rejects_bad_arguments_without_emitting_art() {
         let result = Command::new(BIN).args(args).output().unwrap();
         assert_eq!(result.status.code(), Some(2));
         assert!(result.stdout.is_empty());
-        assert!(String::from_utf8_lossy(&result.stderr).contains("Usage:"));
+        assert!(String::from_utf8_lossy(&result.stderr).contains("<tee|poster|vinyl|cassette>"));
     }
 }
 
@@ -68,6 +70,7 @@ fn custom(product: &str, cover: &Path) -> Output {
 
 #[test]
 fn custom_collection_survives_moving_without_source() {
+    let products = ["tee", "poster", "vinyl", "cassette"];
     let dir = test_dir("collection");
     let export = dir.join("export");
     fs::create_dir(&export).unwrap();
@@ -78,7 +81,7 @@ fn custom_collection_survives_moving_without_source() {
             .save(&cover)
             .unwrap();
         let pixels = image::open(&cover).unwrap().to_rgba8();
-        for product in ["tee", "poster"] {
+        for product in products {
             let result = custom(product, &cover);
             assert!(
                 result.status.success(),
@@ -91,7 +94,7 @@ fn custom_collection_survives_moving_without_source() {
         }
         fs::remove_file(&cover).unwrap();
 
-        for product in ["tee", "poster"] {
+        for product in products {
             let svg = fs::read_to_string(export.join(format!("{product}.svg"))).unwrap();
             let doc = Document::parse(&svg).unwrap();
             assert!(

@@ -27,6 +27,8 @@ impl Item {
         let product = match self.product {
             Product::Tee => "tee",
             Product::Poster => "poster",
+            Product::Vinyl => "vinyl",
+            Product::Cassette => "cassette",
         };
         let color = match self.color {
             Color::Ink => "ink",

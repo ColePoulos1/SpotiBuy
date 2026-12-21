@@ -141,7 +141,7 @@ async function updateCart(path) {
   }
 }
 
-// Keep the last pair visible until both replacements are ready.
+// Swap the collection only after every new preview has decoded.
 async function refresh(applyDesign = false) {
   const color = palette.querySelector(":checked").value;
   setBusy(true);
@@ -151,7 +151,7 @@ async function refresh(applyDesign = false) {
   try {
     if (applyDesign) {
       await upload();
-      // A successful upload invalidates the old previews until both images decode.
+      // A successful upload invalidates the old previews until the full set is ready.
       previewsReady = false;
     }
     const name = await (await request("/collection")).text();
@@ -181,7 +181,7 @@ async function refresh(applyDesign = false) {
     error.textContent = failure.message;
   } finally {
     setBusy(false);
-    statusLine.textContent = cards[0].disabled ? "" : "Select a product to enlarge the preview.";
+    statusLine.textContent = previewsReady ? "Select a product to enlarge the preview." : "";
   }
 }
 

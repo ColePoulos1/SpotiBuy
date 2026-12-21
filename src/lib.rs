@@ -4,6 +4,8 @@
 pub enum Product {
     Tee,
     Poster,
+    Vinyl,
+    Cassette,
 }
 
 mod cover;
@@ -52,6 +54,12 @@ impl Product {
                 format!(r##"<rect x="120" y="66" width="560" height="768" fill="{fill}"/>"##),
                 "translate(150 120)",
             ),
+            Product::Vinyl => (
+                "Vinyl sleeve",
+                vinyl_sleeve(fill),
+                "translate(110 355) scale(.74)",
+            ),
+            Product::Cassette => ("Cassette", cassette(fill), "translate(250 81) scale(.6)"),
         };
         Surface {
             label,
@@ -59,6 +67,65 @@ impl Product {
             transform,
         }
     }
+}
+
+// The square jacket covers part of the disc, leaving the label and grooves exposed.
+fn vinyl_sleeve(fill: &str) -> String {
+    format!(
+        r##"<g fill="{fill}">
+  <g transform="translate(504 308)">
+    <circle r="244" fill="#14151d"/>
+    <path fill="#323340" d="M0 0L-183-148A235 235 0 0 1-78-222ZM0 0L183 148A235 235 0 0 1 78 222Z"/>
+    <g fill="none" stroke="#555562" stroke-width="2">
+      <circle r="235"/><circle r="212"/><circle r="184"/><circle r="162"/><circle r="140"/><circle r="116"/>
+    </g>
+    <circle r="93" fill="#ff754e"/>
+    <path fill="#ffbc73" d="M-93 0H93A93 93 0 0 1-93 0"/>
+    <circle r="35" fill="none" stroke="#fff4d5" stroke-width="2"/>
+    <circle r="9" fill="#ddd8ce"/>
+    <text y="-50" font-family="sans-serif" font-size="26" font-weight="bold" text-anchor="middle" fill="#14151d">A</text>
+  </g>
+  <rect x="45" y="330" width="500" height="500"/>
+  <path d="M55 330V830" stroke="#fff" opacity=".18" stroke-width="3"/>
+</g>"##
+    )
+}
+
+// The J-card carries the full print, clear of the cassette's reel window.
+fn cassette(fill: &str) -> String {
+    let reel = r##"<circle r="40" fill="#fff4d5"/>
+      <circle r="27" fill="#14151d" stroke="#fff4d5" stroke-width="13" stroke-dasharray="12 16.27"/>"##;
+    format!(
+        r##"<g fill="{fill}">
+  <rect x="228" y="57" width="344" height="523" rx="9"/>
+  <rect x="235" y="64" width="330" height="509" rx="5" fill="none" stroke="#fff" opacity=".25" stroke-width="3"/>
+  <g transform="translate(100 478)">
+    <rect width="600" height="368" rx="25" stroke="#14151d" stroke-width="7"/>
+    <rect x="30" y="28" width="540" height="227" rx="20" fill="#fff4d5"/>
+    <path fill="#ff754e" d="M30 92H570V212H30Z"/>
+    <path fill="#ffbc73" d="M30 178H570V212H30Z"/>
+    <g fill="#14151d">
+      <text x="51" y="76" font-family="sans-serif" font-size="43" font-weight="bold">A</text>
+      <text x="480" y="74" font-family="sans-serif" font-size="32" font-weight="bold">C60</text>
+      <path stroke="#14151d" stroke-width="4" d="M105 71H460"/>
+      <rect x="96" y="96" width="408" height="112" rx="56"/>
+      <path d="M95 368L117 281H483L505 368Z"/>
+    </g>
+    <g transform="translate(156 152)">{reel}</g>
+    <g transform="translate(444 152)">{reel}</g>
+    <path fill="#ddd8ce" d="M256 121H370Q358 152 370 183H256Q266 152 256 121Z"/>
+    <path stroke="#14151d" stroke-width="4" d="M284 121V137M308 121V144M332 121V137"/>
+    <g fill="#ddd8ce">
+      <circle cx="147" cy="335" r="15"/><circle cx="453" cy="335" r="15"/>
+      <circle cx="209" cy="317" r="9"/><circle cx="391" cy="317" r="9"/>
+    </g>
+    <g fill="#14151d">
+      <circle cx="20" cy="20" r="8"/><circle cx="580" cy="20" r="8"/>
+      <circle cx="20" cy="348" r="8"/><circle cx="580" cy="348" r="8"/>
+    </g>
+  </g>
+</g>"##
+    )
 }
 
 /// A ready-to-print design. Only trusted templates can create SVG markup.
@@ -182,13 +249,20 @@ fn caption(text: &str, y: u32, size: u32, limit: usize) -> String {
 mod tests {
     use super::*;
 
+    const PRODUCTS: [Product; 4] = [
+        Product::Tee,
+        Product::Poster,
+        Product::Vinyl,
+        Product::Cassette,
+    ];
+
     #[test]
     fn color_changes_only_the_surface() {
         for design in [
             Design::demo(),
             Design::from_cover(include_bytes!("../tests/cover.png"), "A", "B").unwrap(),
         ] {
-            for product in [Product::Tee, Product::Poster] {
+            for product in PRODUCTS {
                 let default = design.render(product);
                 for color in [Color::Forest, Color::Wine] {
                     assert_eq!(
@@ -206,7 +280,7 @@ mod tests {
         let album = "e\u{301}".repeat(33);
         let design =
             Design::from_cover(include_bytes!("../tests/cover.png"), &artist, &album).unwrap();
-        for product in [Product::Tee, Product::Poster] {
+        for product in PRODUCTS {
             let svg = design.render(product);
             assert!(svg.contains(&format!("<title>{artist} — {album} — ")));
             assert!(svg.contains(&format!(">{}…</text>", "👩‍🎤".repeat(20))));
@@ -221,10 +295,10 @@ mod tests {
 
     #[test]
     fn products_share_art_but_have_distinct_surfaces() {
-        let tee = render_demo(Product::Tee);
-        let poster = render_demo(Product::Poster);
-        assert_ne!(tee, poster);
-        for svg in [tee, poster] {
+        let mut shapes = std::collections::HashSet::new();
+        for product in PRODUCTS {
+            assert!(shapes.insert(product.surface(Color::Ink).shape));
+            let svg = render_demo(product);
             assert!(svg.contains("NIGHT TRANSIT"));
             assert!(svg.contains("LAST TRAIN"));
             assert!(!svg.contains("href="));
