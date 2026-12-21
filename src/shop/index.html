@@ -12,10 +12,61 @@
   <header>
     <strong><span class="record"></span>SpotiBuy</strong>
     <span>Fictional store · Nothing is for sale</span>
+    <nav>
+      <a href="#design">Customize</a>
+      <a href="#cart-title">Cart <b id="count">0</b></a>
+    </nav>
   </header>
   <main>
+    <section aria-labelledby="collection">
+      <div class="eyebrow">Current collection</div>
+      <h1 id="collection" aria-live="polite">Loading…</h1>
+      <div class="toolbar">
+        <fieldset id="palette">
+          <legend>Surface color</legend>
+          <label><input type="radio" name="color" value="ink" checked>Ink</label>
+          <label><input type="radio" name="color" value="forest">Forest</label>
+          <label><input type="radio" name="color" value="wine">Wine</label>
+        </fieldset>
+        <fieldset class="mode" id="shop-mode" aria-label="Whole shop preview">
+          <label><input type="radio" name="shop-mode" value="png" checked>Lifelike <span>(PNG)</span></label>
+          <label><input type="radio" name="shop-mode" value="svg">Design <span>(SVG)</span></label>
+        </fieldset>
+      </div>
+      <div class="products">
+        <div>
+          <button id="tee" disabled aria-haspopup="dialog" data-format="png">
+            <img alt="" width="1400" height="1400">
+            <span>Tour tee</span><b>PNG</b>
+          </button>
+          <button data-add="tee" disabled>Add tee</button>
+        </div>
+        <div>
+          <button id="poster" disabled aria-haspopup="dialog" data-format="png">
+            <img alt="" width="1400" height="1400">
+            <span>Art print</span><b>PNG</b>
+          </button>
+          <button data-add="poster" disabled>Add poster</button>
+        </div>
+        <div>
+          <button id="vinyl" disabled aria-haspopup="dialog" data-format="png">
+            <img alt="" width="1400" height="1400">
+            <span>Vinyl sleeve</span><b>PNG</b>
+          </button>
+          <button data-add="vinyl" disabled>Add vinyl</button>
+        </div>
+        <div>
+          <button id="cassette" disabled aria-haspopup="dialog" data-format="png">
+            <img alt="" width="1400" height="1400">
+            <span>Cassette</span><b>PNG</b>
+          </button>
+          <button data-add="cassette" disabled>Add cassette</button>
+        </div>
+      </div>
+      <p role="status"></p>
+    </section>
     <form id="design">
-      <h1>Merch studio</h1>
+      <h2>Merch studio</h2>
       <p>Make a matching set with your own artwork or a cover you have permission to use.</p>
       <fieldset>
         <label>Artist<input name="artist" maxlength="128" required placeholder="Artist name"></label>
@@ -26,53 +77,18 @@
       </fieldset>
       <p role="alert"></p>
     </form>
-    <section aria-labelledby="collection">
-      <div class="eyebrow">Current collection</div>
-      <h2 id="collection" aria-live="polite">Loading…</h2>
-      <fieldset id="palette">
-        <legend>Surface color</legend>
-        <label><input type="radio" name="color" value="ink" checked>Ink</label>
-        <label><input type="radio" name="color" value="forest">Forest</label>
-        <label><input type="radio" name="color" value="wine">Wine</label>
-      </fieldset>
-      <div class="products">
-        <div>
-          <button id="tee" disabled aria-haspopup="dialog">
-            <img alt="" width="800" height="900">
-            <span>Tour tee</span>
-          </button>
-          <button data-add="tee" disabled>Add tee</button>
-        </div>
-        <div>
-          <button id="poster" disabled aria-haspopup="dialog">
-            <img alt="" width="800" height="900">
-            <span>Art print</span>
-          </button>
-          <button data-add="poster" disabled>Add poster</button>
-        </div>
-        <div>
-          <button id="vinyl" disabled aria-haspopup="dialog">
-            <img alt="" width="800" height="900">
-            <span>Vinyl sleeve</span>
-          </button>
-          <button data-add="vinyl" disabled>Add vinyl</button>
-        </div>
-        <div>
-          <button id="cassette" disabled aria-haspopup="dialog">
-            <img alt="" width="800" height="900">
-            <span>Cassette</span>
-          </button>
-          <button data-add="cassette" disabled>Add cassette</button>
-        </div>
-      </div>
-      <p role="status"></p>
-    </section>
     <aside aria-labelledby="cart-title">
       <h2 id="cart-title">Your cart</h2>
       <p id="summary" aria-live="polite">Loading cart…</p>
       <ol id="cart"></ol>
+      <label>ZIP format
+        <select id="zip-format" disabled>
+          <option value="">As added</option>
+          <option value="png">All Lifelike (PNG)</option>
+          <option value="svg">All Design (SVG)</option>
+        </select>
+      </label>
       <button id="download" disabled>Download ZIP</button>
-      <small>Fictional store · Free SVG mockups only</small>
       <p id="cart-error" aria-live="assertive"></p>
     </aside>
     <form id="spotify">
@@ -100,8 +116,14 @@
   <dialog aria-labelledby="preview">
     <form method="dialog">
       <strong id="preview"></strong>
+      <fieldset class="mode" id="item-mode" aria-label="This product preview">
+        <label><input type="radio" name="item-mode" value="png" checked>Lifelike <span>(PNG)</span></label>
+        <label><input type="radio" name="item-mode" value="svg">Design <span>(SVG)</span></label>
+      </fieldset>
+      <a id="download-item">Download PNG</a>
       <button aria-label="Close preview">×</button>
     </form>
+    <p id="preview-status" aria-live="polite"></p>
     <img alt="">
   </dialog>
 </body>

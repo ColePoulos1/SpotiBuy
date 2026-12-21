@@ -1,9 +1,46 @@
 mod shop;
-use spotibuy::{Design, MAX_BYTES, Product};
+use spotibuy::{Color, Design, MAX_BYTES, Product};
 use std::fs::File;
-use std::io::Read;
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Format {
+    Svg,
+    Png,
+}
+
+impl Format {
+    fn parse(value: &str) -> Option<Self> {
+        match value {
+            "svg" => Some(Self::Svg),
+            "png" => Some(Self::Png),
+            _ => None,
+        }
+    }
+
+    fn extension(self) -> &'static str {
+        match self {
+            Self::Svg => "svg",
+            Self::Png => "png",
+        }
+    }
+
+    fn mime(self) -> &'static str {
+        match self {
+            Self::Svg => "image/svg+xml",
+            Self::Png => "image/png",
+        }
+    }
+
+    fn render(self, design: &Design, product: Product, color: Color) -> Vec<u8> {
+        match self {
+            Self::Svg => design.render_in(product, color).into_bytes(),
+            Self::Png => design.render_png(product, color),
+        }
+    }
+}
 
 struct Custom {
     cover: PathBuf,
@@ -21,12 +58,10 @@ fn parse_product(name: &str) -> Option<Product> {
     }
 }
 
-fn arguments() -> Option<(Product, Option<Custom>)> {
-    let mut args = std::env::args_os().skip(1).peekable();
+fn arguments() -> Option<(Product, Format, Option<Custom>)> {
+    let mut args = std::env::args_os().skip(1);
     let product = parse_product(args.next()?.to_str()?)?;
-    if args.peek().is_none() {
-        return Some((product, None));
-    }
+    let mut format = None;
 
     let (mut cover, mut artist, mut album) = (None, None, None);
     while let Some(flag) = args.next() {
@@ -35,20 +70,23 @@ fn arguments() -> Option<(Product, Option<Custom>)> {
             return None;
         }
         match flag.to_str()? {
+            "--format" if format.is_none() => format = Some(Format::parse(value.to_str()?)?),
             "--cover" if cover.is_none() => cover = Some(PathBuf::from(value)),
             "--artist" if artist.is_none() => artist = Some(value.into_string().ok()?),
             "--album" if album.is_none() => album = Some(value.into_string().ok()?),
             _ => return None,
         }
     }
-    Some((
-        product,
-        Some(Custom {
-            cover: cover?,
-            artist: artist?,
-            album: album?,
+    let custom = match (cover, artist, album) {
+        (None, None, None) => None,
+        (Some(cover), Some(artist), Some(album)) => Some(Custom {
+            cover,
+            artist,
+            album,
         }),
-    ))
+        _ => return None,
+    };
+    Some((product, format.unwrap_or(Format::Svg), custom))
 }
 
 fn read_cover(path: &Path) -> std::io::Result<Vec<u8>> {
@@ -68,9 +106,9 @@ fn main() -> ExitCode {
             }
         };
     }
-    let Some((product, custom)) = arguments() else {
+    let Some((product, format, custom)) = arguments() else {
         eprintln!(
-            "Usage: spotibuy shop\n       spotibuy <tee|poster|vinyl|cassette> [--cover PATH --artist NAME --album TITLE]"
+            "Usage: spotibuy shop\n       spotibuy <tee|poster|vinyl|cassette> [--format svg|png] [--cover PATH --artist NAME --album TITLE]"
         );
         return ExitCode::from(2);
     };
@@ -89,6 +127,14 @@ fn main() -> ExitCode {
             }
         }
     };
-    println!("{}", design.render(product));
+    let mut output = format.render(&design, product, Color::default());
+    // Preserve the CLI's trailing newline only for text output.
+    if format == Format::Svg {
+        output.push(b'\n');
+    }
+    if let Err(err) = io::stdout().lock().write_all(&output) {
+        eprintln!("spotibuy: {err}");
+        return ExitCode::FAILURE;
+    }
     ExitCode::SUCCESS
 }

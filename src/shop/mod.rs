@@ -3,6 +3,7 @@
 mod cart;
 mod spotify;
 
+use crate::Format;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use cart::Cart;
 use spotibuy::{Color, Design, MAX_BYTES, Product};
@@ -84,10 +85,10 @@ fn route(request: &mut Request, host: &str, design: &mut Design, cart: &mut Cart
         },
         (&Method::Get, "/cart") => reply(200, "application/json", cart.json()),
         (&Method::Post, path) if let Some(item) = path.strip_prefix("/cart/") => {
-            let Some((product, color)) = variant(item) else {
-                return reply(404, TEXT, "Unknown product or color");
+            let Some((product, color, format)) = variant(item) else {
+                return reply(404, TEXT, "Unknown product, color or format");
             };
-            match cart.add(design, product, color) {
+            match cart.add(design, product, color, format) {
                 Ok(()) => reply(200, "application/json", cart.json()),
                 Err(message) => reply(409, TEXT, message),
             }
@@ -100,27 +101,46 @@ fn route(request: &mut Request, host: &str, design: &mut Design, cart: &mut Cart
                 reply(404, TEXT, "Unknown cart item")
             }
         }
-        (&Method::Post, "/download") => {
+        (&Method::Post, path) if path == "/download" || path.starts_with("/download/") => {
+            let format = match path.strip_prefix("/download/") {
+                None => None,
+                Some(extension) => match Format::parse(extension) {
+                    Some(format) => Some(format),
+                    None => return reply(404, TEXT, "Unknown download format"),
+                },
+            };
             if cart.is_empty() {
                 return reply(409, TEXT, "Your cart is empty.");
             }
-            match cart.archive() {
+            match cart.archive(format) {
                 Ok(bytes) => reply(200, "application/zip", bytes).with_header(
                     Header::from_bytes("Content-Disposition", "attachment; filename=spotibuy.zip")
                         .unwrap(),
+                ),
+                Err(err) if err.kind() == std::io::ErrorKind::FileTooLarge => reply(
+                    409,
+                    TEXT,
+                    "The images exceed 128 MiB. Remove items or try another format.",
                 ),
                 Err(_) => reply(500, TEXT, "Could not prepare the archive."),
             }
         }
         (&Method::Get, path) => match path.strip_prefix('/').and_then(variant) {
-            Some((product, color)) => reply(200, "image/svg+xml", design.render_in(product, color)),
-            None => reply(404, TEXT, "Unknown product or color"),
+            Some((product, color, format)) => {
+                reply(200, format.mime(), format.render(design, product, color))
+            }
+            None => reply(404, TEXT, "Unknown product, color or format"),
         },
         _ => reply(404, TEXT, "Unknown route"),
     }
 }
 
-fn variant(path: &str) -> Option<(Product, Color)> {
+fn variant(path: &str) -> Option<(Product, Color, Format)> {
+    // Existing extensionless links still return the original vector artwork.
+    let (path, format) = match path.split_once('.') {
+        Some((path, extension)) => (path, Format::parse(extension)?),
+        None => (path, Format::Svg),
+    };
     let (product, color) = path.split_once('/')?;
     let product = crate::parse_product(product)?;
     let color = match color {
@@ -129,7 +149,7 @@ fn variant(path: &str) -> Option<(Product, Color)> {
         "wine" => Color::Wine,
         _ => return None,
     };
-    Some((product, color))
+    Some((product, color, format))
 }
 
 fn name(request: &Request, key: &'static str) -> Result<String, String> {
@@ -151,4 +171,29 @@ fn upload(request: &mut Request) -> Result<Design, String> {
         .read_to_end(&mut bytes)
         .map_err(|_| "Could not read cover")?;
     Design::from_cover(&bytes, &artist, &album)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn variants_require_a_known_color_and_an_exact_extension() {
+        let original = Some((Product::Vinyl, Color::Forest, Format::Svg));
+        assert_eq!(variant("vinyl/forest"), original);
+        assert_eq!(variant("vinyl/forest.svg"), original);
+        assert_eq!(
+            variant("vinyl/forest.png"),
+            Some((Product::Vinyl, Color::Forest, Format::Png))
+        );
+        for invalid in [
+            "vinyl/ink.",
+            "vinyl/ink.jpg",
+            "vinyl/ink.svg.png",
+            "vinyl/ink.svg/",
+            "vinyl/blue.png",
+        ] {
+            assert_eq!(variant(invalid), None);
+        }
+    }
 }
